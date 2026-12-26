@@ -13,6 +13,7 @@ Get-ChildItem -LiteralPath $Root -Directory | ForEach-Object {
     foreach ($f in Get-ChildItem -LiteralPath $dir.FullName -File | Where-Object { $_.Name -ne 'files.json' } | Sort-Object Name) {
         $item = [ordered]@{ name = $f.Name; kind = 'file'; size = $f.Length }
         if ($f.Extension -in '.shp', '.rgraph') { $item.hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 16).ToLowerInvariant() }
+        if ($f.Extension -eq '.prj' -and $f.Length -lt 4096) { $item.text = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::GetEncoding(1252)) }     # Saves the page a request for each.
         [void]$items.Add($item)
     }
     $json = if ($items.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject @($items) -Depth 3 }

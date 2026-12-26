@@ -256,13 +256,15 @@ To add another data set, make a folder `data/<name>/` with the Shape files (.shp
 a folder, so the page reads the `files.json` it writes), and open `?data=<name>`. GitHub refuses
 files over 100 MB, and a Pages site may hold at most 1 GB.
 
-Sample data shows as soon as the small layers are read (about 9 MB for Maine). The layers with a .shp file over 8 MB (the
+Sample data shows as soon as the small layers are read (about 8 MB for Maine). The layers with a .shp file over 8 MB (the
 roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, and the
 sea level, surge, crash and daily traffic layers last, about 215 MB in all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
 network is. Find ▸ Street, Find ▸ Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
-showing the old copy). Your own folder is read from your computer as before, all layers before the map shows.
+showing the old copy). Your own folder is read from your computer, all layers before the map shows.
+
+
 
 ## Using it
 

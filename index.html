@@ -3,10 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261226:07">
+  <meta name="published" content="20261226:07.1">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=123">
+  <link rel="stylesheet" href="css/app.css?v=124">
+  <!-- Ask for everything the page needs at once, not one thing after another: the scripts, and with ?data=<name> the list of files and the settings (used by js/sources.js). -->
+  <link rel="modulepreload" href="js/app.js?v=124">
+  <link rel="modulepreload" href="js/config.js?v=124">
+  <link rel="modulepreload" href="js/sources.js?v=124">
+  <link rel="modulepreload" href="js/geo.js?v=124">
+  <link rel="modulepreload" href="js/savemap.js?v=124">
+  <link rel="modulepreload" href="js/areatools.js?v=124">
+  <link rel="modulepreload" href="js/worker.js?v=124">
+  <script>
+    (function () {
+      var name = new URLSearchParams(location.search).get('data');
+      if (!name || !/^[A-Za-z0-9_-]+$/.test(name)) return;
+      window.earlyFiles = new Map();
+      ['files.json', 'DrawMap_LinesAndPoints.txt'].forEach(function (f) {
+        var url = new URL('data/' + name + '/' + f, location.href).href, answer = fetch(url, { cache: 'no-cache' });
+        answer.catch(function () {});
+        window.earlyFiles.set(url, answer);
+      });
+    })();
+  </script>
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -312,6 +332,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=123"></script>
+  <script type="module" src="js/app.js?v=124"></script>
 </body>
 </html>

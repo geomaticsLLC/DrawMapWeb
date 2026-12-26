@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=123';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=123';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=123';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=124';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=124';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=124';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -26,6 +26,7 @@ self.onmessage = async (e) => {
     if (m.type !== 'load' && waiting.has(m.layerIndex)) await waiting.get(m.layerIndex);      // Its layer is still being read.
     if (m.type === 'countBox') for (const q of m.layers) if (waiting.has(q.k)) await waiting.get(q.k);
     if (m.type === 'load') await load(m);
+    else if (m.type === 'readLayer') await readForMain(m);
     else if (m.type === 'whatsHere') await whatsHere(m);
     else if (m.type === 'near') await near(m);
     else if (m.type === 'nearCsv') await nearCsv(m);
@@ -87,6 +88,7 @@ const wholeFiles = new Map();   // url -> Promise<ArrayBuffer>, for servers that
 
 async function readAllText(desc) {
   if (!desc) return '';
+  if (desc.text !== undefined) return desc.text;         // files.json holds the small .prj files themselves.
   const src = openSource(desc);
   return new TextDecoder('windows-1252').decode(await src.read(0, src.size));
 }
@@ -226,11 +228,53 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 
 // ======================================================================================
 // load
-// Files on the web: the layers with a big Shape file (over LATER_BYTES: the Maine roads, contours, flood zones and conserved lands) come after the others.
+// Files on the web: the layers with a big Shape file (over LATER_BYTES: the Maine roads, contours, flood zones and conserved lands), and
+// those that start turned off (START_OFF, over LATER_OFF_BYTES: the Maine crashes), come after the others.
 // 'loaded' is sent as soon as the small ones are read, with the big ones empty and marked pending, so the map shows early;
 // 'layerLoaded' follows for each big one ('layerFailed' if it cannot be read).  The map frame is then that of the small
 // layers: the big ones must lie inside it, as in the Maine data, where the towns cover the whole state.
 const LATER_BYTES = 8e6;
+const LATER_OFF_BYTES = 1e6;
+// Big Shape files are read by helpers: up to HELPERS more workers running this same file, each reading one layer at a time
+// (readLayer) and handing over its arrays without copying them.  This worker stays free to draw the map meanwhile.
+const HELPERS = Math.max(1, Math.min(4, (self.navigator.hardwareConcurrency || 2) - 1));
+const helpers = new Set();
+
+/** In a helper: read one layer for the main worker. */
+async function readForMain(m) {
+  const L = await loadLayer(m.lc, m.box, m.whole, (percent) => self.postMessage({ type: 'part', percent }));
+  L.dbfHeader = null;                   // Its text decoder cannot be handed over; it is read again when needed.
+  const buffers = new Set(Object.values(L).filter((v) => ArrayBuffer.isView(v)).map((v) => v.buffer));
+  self.postMessage({ type: 'layer', layer: L }, [...buffers]);
+}
+
+/** Runs jobs for the layers in ks (in that order), several at a time: job(k, read), where read(progress) reads layer k in a helper. */
+async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
+  const list = ks.slice();
+  const run = async () => {
+    let helper = null;
+    const read = (k) => (progress) => new Promise((resolve, reject) => {
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=124', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      helper.onmessage = (e) => {
+        try {
+          if (e.data.type === 'part') progress(e.data.percent);
+          else if (e.data.type === 'layer') resolve(e.data.layer);
+          else if (e.data.type === 'readLayerError') reject(new Error(e.data.message));
+        } catch (err) { reject(err); }
+      };
+      helper.onerror = (e) => { e.preventDefault(); drop(); reject(new Error(e.message || 'The layer could not be read.')); };
+      helper.postMessage({ type: 'readLayer', lc: m.layers[k], box, whole });
+    });
+    const drop = () => { if (helper) { helper.terminate(); helpers.delete(helper); helper = null; } };
+    try { while (list.length) { const k = list.shift(); await job(k, read(k)); } } finally { drop(); }
+  };
+  await Promise.all(Array.from({ length: Math.min(HELPERS, count, ks.length) }, run));
+}
+
+/** Whether the copy of this file kept in the browser is current. */
+async function isKept(desc) {
+  try { return !!(desc.hash && self.caches && await (await caches.open(STORE)).match(`${desc.url}?kept=${desc.hash}`)); } catch { return false; }
+}
 const LATER_TRIES = 3;
 let loadId = 0;                         // Raised by each load, so an older one still reading stops.
 const waiting = new Map();              // Layer index -> promise of a layer that is still to come.
@@ -246,6 +290,8 @@ const layerInfo = (L, pending) => ({
 
 async function load(m) {
   const myLoad = ++loadId;
+  for (const h of helpers) h.terminate();      // Of the folder opened before.
+  helpers.clear();
   waiting.clear();
   mapTipTexts.clear();                  // MapTip texts of the folder opened before.
   countValueCache.clear();              // Counts within a box values of the folder opened before.
@@ -256,8 +302,10 @@ async function load(m) {
   searchBox = null;
   const n = m.layers.length, all = m.layers.map((_, k) => k), sizes = m.layers.map((lc) => lc.files.shp.size || 0);
   const web = m.layers.every((lc) => lc.files.shp.kind === 'http');
-  let later = web && whole ? all.filter((k) => sizes[k] > LATER_BYTES) : [];
+  let later = web && whole ? all.filter((k) => sizes[k] > (m.layers[k].startOff ? LATER_OFF_BYTES : LATER_BYTES)) : [];
+  later.sort((a, b) => !!m.layers[a].startOff - !!m.layers[b].startOff || a - b);      // The layers that start turned off come last.
   if (later.length === n) later = [];
+  const sizeOf = (lc) => (lc.files.shp.kind === 'file' ? lc.files.shp.file.size : lc.files.shp.size) || 0;
   /** Progress over the Shape files of the layers in ks, by their size (local files: each layer counts the same). */
   const progressOf = (ks) => {
     const part = new Map(ks.map((k) => [k, 0])), weight = (k) => (web ? sizes[k] : 1), total = ks.reduce((s, k) => s + weight(k), 0) || 1;
@@ -274,11 +322,21 @@ async function load(m) {
       throw new Error(`${m.layers[k].displayName}:\n${(err && err.message) || err}`);
     }
   };
-  const first = progressOf(all.filter((k) => !later.includes(k)));
+  const small = all.filter((k) => !later.includes(k)), first = progressOf(small);
+  const smallKept = web && Promise.all(small.map((k) => isKept(m.layers[k].files.shp))), t1 = performance.now();
   let got;
   try {
     if (web) got = await Promise.all(all.map((k) => read(k, first(k), later.includes(k))));       // All at the same time.
-    else { got = []; for (const k of all) got.push(await read(k, first(k))); }
+    else {                              // A folder on this computer: the big files by helpers, the others here one after the other.
+      got = new Array(n);
+      const big = all.filter((k) => sizeOf(m.layers[k]) > LATER_BYTES);
+      await Promise.all([
+        withHelpers(m, box, whole, big, async (k, readIt) => {
+          try { got[k] = await readIt(first(k)); } catch (err) { throw new Error(`${m.layers[k].displayName}:\n${(err && err.message) || err}`); }
+        }),
+        (async () => { for (const k of all) if (!big.includes(k)) got[k] = await read(k, first(k)); })(),
+      ]);
+    }
   } catch (err) {
     if (myLoad !== loadId) return;
     throw err;
@@ -296,15 +354,26 @@ async function load(m) {
   const ex = (extent.maxX - extent.minX) * FRAME_GROWTH / 2, ey = (extent.maxY - extent.minY) * FRAME_GROWTH / 2;
   const frame = { minX: extent.minX - ex, minY: extent.minY - ey, maxX: extent.maxX + ex, maxY: extent.maxY + ey };
   searchBox = frame;
+  const smallMs = performance.now() - t1;
+  const allKept = later.length > 0 && (await Promise.all(later.map((k) => isKept(m.layers[k].files.shp)))).every(Boolean);
+  // On a slow connection the big files come one after the other, in LAYER1..n order, so the roads are not held up by the rest;
+  // the speed is that of the small files just read (bytes a second before compression; unknown if they were kept).
+  let atOnce = HELPERS;
+  if (later.length && !allKept) {
+    const speed = (await smallKept).some(Boolean) ? 0 : small.reduce((s, k) => s + sizes[k], 0) / (smallMs / 1000);
+    atOnce = speed > 25e6 ? HELPERS : speed > 12e6 || speed === 0 ? 2 : 1;
+  }
+  if (myLoad !== loadId) return;
   self.postMessage({
     type: 'loaded',
+    allKept, atOnce,
     searchBox: extent,
     frameBox: frame,
     elapsedMs: performance.now() - t0,
     layers: layers.map((L, k) => layerInfo(L, later.includes(k))),
   });
 
-  // The big layers, one after the other.  A request for one of them waits until it is there (see onmessage).
+  // The big layers, several at a time.  A request for one of them waits until it is there (see onmessage).
   const settle = new Map();
   for (const k of later) {
     const p = new Promise((resolve, reject) => settle.set(k, { resolve, reject }));
@@ -312,10 +381,10 @@ async function load(m) {
     waiting.set(k, p);
   }
   const next = progressOf(later);
-  for (const k of later) {
+  await withHelpers(m, box, whole, later, async (k, readIt) => {
     for (let tries = 1; ; tries++) {
       try {
-        const layer = await read(k, next(k));
+        const layer = await readIt(next(k));
         if (myLoad !== loadId) return;
         layers[k] = layer;
         waiting.delete(k);
@@ -326,11 +395,11 @@ async function load(m) {
         if (myLoad !== loadId) return;
         if (tries < LATER_TRIES) { await new Promise((r) => setTimeout(r, 2000 * tries)); continue; }     // The connection may come back.
         settle.get(k).reject(err);
-        self.postMessage({ type: 'layerFailed', layerIndex: k, message: err.message });
+        self.postMessage({ type: 'layerFailed', layerIndex: k, message: `:\n` });
         break;
       }
     }
-  }
+  }, atOnce);
 }
 
 /** Read one layer.  headOnly: only what the header says, with no features yet (a big layer that comes later). */
@@ -338,12 +407,21 @@ async function loadLayer(lc, box, whole, progress, headOnly) {
   const prj = await readAllText(lc.files.prj);      // First: nothing may be waited for while a Shape file is coming in.
   if (lc.files.shp.kind !== 'http') return readLayer(lc, prj, box, whole, progress, new SequentialReader(openSource(lc.files.shp), 0));
   if (headOnly) return readLayer(lc, prj, box, whole, progress, new SequentialReader({ ...openSource(lc.files.shp), size: 100 }, 0), true);
+  // Ask at the same time for what the colors need after the shapes: the start of the .DBF file and the values file.
+  const colors = lc.colorField && !lc.calcAcres && lc.files.dbf && lc.files.colors;
+  if (colors && !wholeFiles.has(colors.url)) {
+    const soon = fetch(colors.url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('Cannot read ' + colors.url); return r.arrayBuffer(); });
+    soon.catch(() => wholeFiles.delete(colors.url));
+    wholeFiles.set(colors.url, soon);
+    lc.dbfSoon = readDbfHeader(openSource(lc.files.dbf), lc.files.cpg).catch(() => null);
+  }
   for (;;) {
     const { reader, fromKept, finish } = await openWhole(lc.files.shp);
     let layer = null, error = null;
     try { layer = await readLayer(lc, prj, box, whole, progress, reader); } catch (err) { error = err; }
     if (fromKept && !reader.whole) { await finish(); continue; }       // The kept copy is damaged: it is removed, and the file downloaded.
     finish();
+    if (colors) wholeFiles.delete(colors.url);
     if (error) throw error;
     return layer;
   }
@@ -577,7 +655,7 @@ function acresTexts(L, lc) {
 async function colorTexts(L, lc) {
   if (!L.dbf) throw new Error(`The .DBF file was not found beside the Shape file (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
   const src = openSource(L.dbf);
-  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  if (!L.dbfHeader) L.dbfHeader = (lc.dbfSoon && await lc.dbfSoon) || await readDbfHeader(src, L.cpg);
   const hd = L.dbfHeader;
   const field = hd.fields.find((x) => x.name.toUpperCase() === lc.colorField.toUpperCase());
   if (!field) throw new Error(`The .DBF file has no field "${lc.colorField}" (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);

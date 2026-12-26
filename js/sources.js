@@ -72,6 +72,14 @@ class ListFolder {
  * "?list"), or the sample data published with this page (data/<name>/, listed in files.json,
  * written by tools/make-manifest.ps1).
  */
+/** The answer to a request index.html already sent while the page was opening (used once), or a new request. */
+function fetchCurrent(url) {
+  const early = globalThis.earlyFiles && globalThis.earlyFiles.get(url);
+  if (early) globalThis.earlyFiles.delete(url);
+  const now = () => fetch(url, { cache: 'no-cache' });           // Always the current copy.
+  return early ? early.catch(now) : now();
+}
+
 export class HttpFolder {
   constructor(base, name, site) {
     this.base = base;
@@ -84,7 +92,7 @@ export class HttpFolder {
   async list() {
     if (!this.listing) {
       const url = this.base + (this.site ? 'files.json' : '?list');
-      const r = await fetch(url, { cache: 'no-cache' });
+      const r = await fetchCurrent(url);
       if (!r.ok) throw new Error(`Cannot list ${this.base} (${r.status})`);
       this.listing = await r.json();
     }
@@ -98,7 +106,7 @@ export class HttpFolder {
     // A files.json entry may give a url: the file is read from there (e.g. the map data of the
     // DrawMap site, so this site keeps only its own DrawMap_LinesAndPoints.txt).
     const url = e && e.url ? new URL(e.url, this.base).href : this.base + encodeURIComponent(name);
-    return { kind: 'http', url, size: e ? e.size : 0, hash: (e && e.hash) || '' };
+    return { kind: 'http', url, size: e ? e.size : 0, hash: (e && e.hash) || '', ...(e && e.text !== undefined ? { text: e.text } : {}) };
   }
   async dir(name) {
     return new HttpFolder(this.base + encodeURIComponent(name) + '/', name, this.site);
@@ -148,7 +156,7 @@ export async function storedFolder() {
 
 /** Read a small file descriptor as text (UTF-8, or Windows-1252 if it is not valid UTF-8). */
 export async function readText(desc) {
-  const buf = desc.kind === 'file' ? await desc.file.arrayBuffer() : await (await fetch(desc.url, { cache: 'no-cache' })).arrayBuffer();   // Always the current copy.
+  const buf = desc.kind === 'file' ? await desc.file.arrayBuffer() : await (await fetchCurrent(desc.url)).arrayBuffer();
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, '');
   } catch {

@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=122';
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=122';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=122';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=123';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=123';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=123';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -29,6 +29,13 @@ self.onmessage = async (e) => {
     else if (m.type === 'whatsHere') await whatsHere(m);
     else if (m.type === 'near') await near(m);
     else if (m.type === 'nearCsv') await nearCsv(m);
+    else if (m.type === 'selectFields') await selectFields(m);
+    else if (m.type === 'selectValues') await selectValues(m);
+    else if (m.type === 'select') await select(m);
+    else if (m.type === 'selectRows') await selectRows(m);
+    else if (m.type === 'selectCsv') await selectCsv(m);
+    else if (m.type === 'selectPart') selectPart(m);
+    else if (m.type === 'selectTest') await selectTest(m);
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
@@ -675,6 +682,7 @@ function layersExtent() {
 function render(m) {
   const t0 = performance.now();
   const canvas = drawMap(m.view, m.symbols, m.background);
+  if (m.select && selection) drawSelection(canvas.getContext('2d'), m.view);
   const bitmap = canvas.transferToImageBitmap();
   self.postMessage({ type: 'rendered', id: m.id, bitmap, ms: performance.now() - t0 }, [bitmap]);
 }
@@ -2124,7 +2132,7 @@ function heightAt(m) {
 }
 
 // ======================================================================================
-// whatsHere (Tools > Find > What's Here, as DrawMapPC2's MainForm.WhatsHere.vb): what is at (m.lat, m.lon).
+// whatsHere (Tools > Show > What's Here, as DrawMapPC2's MainForm.WhatsHere.vb): what is at (m.lat, m.lon).
 // m.layers has {label, fields, tip, contour} per layer.  Polygon layers: the polygons the spot is in; line
 // layers with MAPTIP or WHATS_HERE (not contours): the nearest line with a text within WHATS_REACH_FT.  Point
 // layers are left out.  Replies {height, found: [{label, text, feet}], none: [labels of polygon layers with nothing]}.
@@ -2295,13 +2303,17 @@ async function nearRows(L, q, hits) {
 
 /** The rows of the CSV file for features m.hits [{f, feet}] of layer m.find: the distance, the calculated acres (polygons) and every .DBF field. */
 async function nearCsv(m) {
-  const L = layers[m.find], dbf = await nearDbf(L, m.hits.map((h) => nearRecord(L, h.f)));
+  self.postMessage({ type: 'nearCsvResult', id: m.id, text: await csvText(layers[m.find], m.hits, true) });
+}
+
+async function csvText(L, hits, withDistance) {
+  const dbf = await nearDbf(L, hits.map((h) => nearRecord(L, h.f)));
   const line = (cells) => cells.map((t) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(',') + '\r\n';
-  const rows = [line(['Distance_ft', ...(L.isPolygon ? ['Calc_Acres'] : []), ...dbf.hd.fields.map((x) => x.name)])];
-  for (const h of m.hits) {
-    rows.push(line([nearFeetShown(h.feet), ...(L.isPolygon ? [nearAcres(L, h.f)] : []), ...dbf.hd.fields.map((_, c) => dbf.text(nearRecord(L, h.f), c))]));
+  const rows = [line([...(withDistance ? ['Distance_ft'] : []), ...(L.isPolygon ? ['Calc_Acres'] : []), ...dbf.hd.fields.map((x) => x.name)])];
+  for (const h of hits) {
+    rows.push(line([...(withDistance ? [nearFeetShown(h.feet)] : []), ...(L.isPolygon ? [nearAcres(L, h.f)] : []), ...dbf.hd.fields.map((_, c) => dbf.text(nearRecord(L, h.f), c))]));
   }
-  self.postMessage({ type: 'nearCsvResult', id: m.id, text: rows.join('') });
+  return rows.join('');
 }
 
 const nearFeetShown = (feet) => String(Math.floor(feet + 0.5));
@@ -2488,6 +2500,211 @@ function insideSides(s, x, y) {
     if ((s[p + 3] > y) !== (s[p + 1] > y) && x < s[p] + (y - s[p + 1]) * (s[p + 2] - s[p]) / (s[p + 3] - s[p + 1])) inside = !inside;
   }
   return inside;
+}
+
+// ======================================================================================
+// select (Tools > Find > Select by attribute, as DrawMapPC2's MainForm.Select.vb): the features of layer
+// m.layerIndex whose .DBF values match m.rules [{column, op, value, value2}] (all of them, or any with m.any), and with
+// m.onlyShown only those with some part inside m.ring, the area shown.  Column -1 is the calculated acres.  "is" and "is not"
+// compare numbers in number fields, else text; capitals never count.  The others compare numbers when the value typed is
+// one, else text, which suits dates such as 2024-05-01; a blank value never matches them.  What matches stays here
+// (selection): render draws it, selectRows gives the rows of the table in the order asked for.
+const SELECT_LISTED = 10000;            // Rows in the table.
+const SELECT_VALUES = 2000;             // Values in the list of a value box.
+const SELECT_MANY = 1000;               // More features than this are drawn with one mark where tiny ones fall on the same spot.
+const ACRES = -1;
+let selection = null;                   // {L, hits: [feature], fields: [{head, column}]}
+let selectLatest = 0;                   // The search asked for last: an earlier one that ends after it does not replace it.
+let selectTable = null;                 // {L, texts: Map(column => the text of every feature), acres}: the fields read of one layer.
+
+const asNumber = (t) => (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) ? Number(t) : NaN);
+const typedNumber = (t) => asNumber(/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t);
+
+function selectTableOf(L) {
+  if (!selectTable || selectTable.L !== L) selectTable = { L, texts: new Map(), acres: null };
+  return selectTable;
+}
+
+/** The text of a column (ACRES: the calculated acres) for every feature of L, read once. */
+async function selectTexts(L, column) {
+  const t = selectTableOf(L), n = nearCount(L);
+  if (column === ACRES && !t.acres) t.acres = Float64Array.from({ length: n }, (_, f) => featureAreaSqMeters(partsOf(L, f)) / SQ_METERS_PER_ACRE);
+  if (!t.texts.has(column)) {
+    const dbf = column === ACRES ? null : await wholeDbf(L);
+    t.texts.set(column, Array.from({ length: n }, (_, f) => (dbf ? dbf.text(nearRecord(L, f), column) : t.acres[f].toFixed(3))));
+  }
+  return t.texts.get(column);
+}
+
+/** A test for one rule: whether a value in the file matches. */
+function ruleTest({ op, value, value2 = '' }, isNumberField) {
+  const v = value.toUpperCase(), v2 = value2.toUpperCase(), n = typedNumber(value), n2 = typedNumber(value2);
+  if (op === 'is blank') return (t) => t === '';
+  if (op === 'is not blank') return (t) => t !== '';
+  if (op === 'contains') return (t) => t.toUpperCase().includes(v);
+  if (op === 'starts with') return (t) => t.toUpperCase().startsWith(v);
+  if (op === 'is' || op === 'is not') {
+    const same = isNumberField && !isNaN(n) ? (t) => asNumber(t) === n : (t) => t.toUpperCase() === v;
+    return op === 'is' ? same : (t) => !same(t);
+  }
+  const fits = {
+    'more than': (t, a) => t > a, 'at least': (t, a) => t >= a, 'less than': (t, a) => t < a, 'at most': (t, a) => t <= a,
+    between: (t, a, b) => (t >= a && t <= b) || (t <= a && t >= b),      // Either end first.
+  }[op];
+  if (!fits) throw new Error('Unknown comparison: ' + op);
+  if (!isNaN(n) && (op !== 'between' || !isNaN(n2))) return (t) => { const q = asNumber(t); return !isNaN(q) && fits(q, n, n2); };
+  return (t) => t !== '' && fits(t.toUpperCase(), v, v2);
+}
+
+/** The features of L that match all the rules (or any of them), in the order of the file. */
+async function selectFeatures(L, rules, any) {
+  const hd = (await wholeDbf(L)).hd, tests = [], hits = [];
+  for (const r of rules) {
+    const texts = await selectTexts(L, r.column), fits = ruleTest(r, r.column === ACRES || /[NF]/.test(hd.fields[r.column].type));
+    tests.push((f) => fits(texts[f]));
+  }
+  for (let f = 0; f < nearCount(L); f++) if (any ? tests.some((t) => t(f)) : tests.every((t) => t(f))) hits.push(f);
+  return hits.sort((a, b) => nearRecord(L, a) - nearRecord(L, b));
+}
+
+/** (feature) => whether some part of it is inside the ring [lon, lat, lon, lat ...] (closed). */
+function insideRing(L, ring) {
+  const [lon0, lat0] = ring, [ftX, ftY] = feetPerDegree(lat0), a = [];
+  const xs = ring.filter((_, i) => i % 2 === 0), ys = ring.filter((_, i) => i % 2 === 1);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  for (let i = 1; i < xs.length; i++) a.push((xs[i - 1] - lon0) * ftX, (ys[i - 1] - lat0) * ftY, (xs[i] - lon0) * ftX, (ys[i] - lat0) * ftY);
+  return (f) => {
+    const b = nearBox(L, f);
+    return !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) && featureGap(a, true, sidesInFeet(L, f, lat0, lon0, ftX, ftY), L.isPolygon, 0) === 0;
+  };
+}
+
+/** The fields of a layer: [{name}], in the order of the file. */
+async function selectFields(m) {
+  const L = layers[m.layerIndex];
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(openSource(L.dbf), L.cpg);
+  self.postMessage({ type: 'selectFieldsResult', id: m.id, names: L.dbfHeader.fields.map((x) => x.name) });
+}
+
+/** The different values of a field, sorted (capitals do not count): the first SELECT_VALUES, and how many there are. */
+async function selectValues(m) {
+  const L = layers[m.layerIndex], seen = new Map();
+  for (const t of await selectTexts(L, m.column)) { const key = t.toUpperCase(); if (t && !seen.has(key)) seen.set(key, t); }
+  const values = sortRecordRows([...seen.values()].map((t) => [t]), 0, { column: 0, down: false });
+  self.postMessage({ type: 'selectValuesResult', id: m.id, values: values.slice(0, SELECT_VALUES).map((r) => r[0]), count: values.length });
+}
+
+async function select(m) {
+  selectLatest = m.id;
+  const L = layers[m.layerIndex], dbf = await wholeDbf(L);
+  let hits = await selectFeatures(L, m.rules, m.any);
+  const inside = insideRing(L, m.ring);
+  if (m.onlyShown) hits = hits.filter(inside);
+  const fields = nearFields(L, m.words, dbf.hd);
+  for (const r of m.rules) if (!fields.some((x) => x.column === r.column)) fields.push({ head: r.column === ACRES ? 'Acres' : dbf.hd.fields[r.column].name, column: r.column });
+  let acres = 0;
+  if (L.isPolygon) {
+    const table = selectTableOf(L);
+    if (!table.acres) await selectTexts(L, ACRES);
+    for (const f of hits) acres += table.acres[f];
+  }
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of hits) {
+    const b = nearBox(L, f);
+    box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]);
+  }
+  if (selectLatest === m.id) selection = { L, hits, fields };
+  self.postMessage({ type: 'selectResult', id: m.id, count: hits.length, of: nearCount(L), acres: L.isPolygon ? acres : null, box,
+    inView: m.onlyShown || hits.some(inside), headings: fields.map((x) => x.head) });
+}
+
+/** The selection in the order of the table: by the text of one of its columns, or as in the file (column -1). */
+async function selectOrder({ column, down }) {
+  const { L, hits, fields } = selection;
+  if (column < 0) return hits;
+  const texts = await selectTexts(L, fields[column].column);
+  return sortRecordRows(hits.map((f) => [texts[f], f]), 0, { column: 0, down }).map((r) => r[1]);
+}
+
+/** The first SELECT_LISTED rows of the table: [{f, row, box}]. */
+async function selectRows(m) {
+  const { L, fields } = selection, order = (await selectOrder(m.sort)).slice(0, SELECT_LISTED), dbf = await wholeDbf(L);
+  const acres = fields.some((x) => x.column === ACRES) ? await selectTexts(L, ACRES) : null;
+  const rows = order.map((f) => ({ f, box: nearBox(L, f), row: fields.map((x) => (x.column === ACRES ? acres[f] : dbf.text(nearRecord(L, f), x.column))) }));
+  self.postMessage({ type: 'selectRowsResult', id: m.id, rows });
+}
+
+/** Everything selected, in the order of the table: the calculated acres (polygons) and every .DBF field. */
+async function selectCsv(m) {
+  const { L } = selection, order = await selectOrder(m.sort);
+  self.postMessage({ type: 'selectCsvResult', id: m.id, text: await csvText(L, order.map((f) => ({ f })), false) });
+}
+
+function selectPart(m) {
+  self.postMessage({ type: 'selectPartResult', id: m.id, parts: partsOf(layers[m.layerIndex], m.f) });
+}
+
+/** What is selected, in blue on the finished map: polygons filled and outlined, lines wide, points as dots with a white ring. */
+function drawSelection(ctx, v) {
+  const { L, hits } = selection, u = v.dpr || 1, many = hits.length > SELECT_MANY, tiny = 3 * u, pad = 12 * u, spots = new Set();
+  const dot = (many ? 3 : 5) * u, C = L.coords;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  for (const f of hits) {
+    const b = nearBox(L, f), x0 = v.ox + b[0] * v.kx, x1 = v.ox + b[2] * v.kx, y0 = v.oy - b[3] * v.ky, y1 = v.oy - b[1] * v.ky;
+    if (x1 < -pad || y1 < -pad || x0 > v.width + pad || y0 > v.height + pad) continue;
+    if (many && x1 - x0 < tiny && y1 - y0 < tiny) {
+      const spot = (x0 / 2 | 0) * 100000 + (y0 / 2 | 0);
+      if (spots.has(spot)) continue;
+      spots.add(spot);
+      if (L.isLine) { ctx.fillStyle = 'rgb(20,80,200)'; ctx.fillRect(x0, y0, tiny, tiny); continue; }
+    }
+    ctx.beginPath();
+    if (!L.isLine) {
+      ctx.arc(x0, y0, dot, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgb(20,80,200)';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2 * u;
+      ctx.stroke();
+      continue;
+    }
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+      const last = L.partStart[p + 1] - 1;
+      let px = 0, py = 0;
+      for (let i = L.partStart[p]; i <= last; i++) {
+        const x = v.ox + C[2 * i] * v.kx, y = v.oy - C[2 * i + 1] * v.ky;
+        if (i === L.partStart[p]) ctx.moveTo(x, y);
+        else if (i < last && Math.abs(x - px) < 0.5 && Math.abs(y - py) < 0.5) continue;      // It would not change the drawing.
+        else ctx.lineTo(x, y);
+        px = x; py = y;
+      }
+    }
+    if (L.isPolygon) { ctx.fillStyle = 'rgba(30,110,230,0.35)'; ctx.fill('evenodd'); }
+    ctx.strokeStyle = 'rgb(20,80,200)';
+    ctx.lineWidth = (L.isPolygon ? 2 : 4) * u;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** For comparing with DrawMapPC2 (/selecttest, the Cross= lines): how many features rules on the first m.fields fields find.  Counts only. */
+async function selectTest(m) {
+  const L = layers[m.layerIndex], n = nearCount(L), hd = (await wholeDbf(L)).hd, parts = [];
+  const order = Array.from({ length: n }, (_, f) => f).sort((a, b) => nearRecord(L, a) - nearRecord(L, b));
+  const columns = hd.fields.slice(0, m.fields).map((_, c) => c);
+  if (L.isPolygon) columns.push(ACRES);
+  for (const column of columns) {
+    const texts = await selectTexts(L, column), at = order.slice(Math.floor(n / 3)).find((f) => texts[f] !== ''), counts = [];
+    for (const op of ['is blank', 'is', 'is not', 'contains', 'starts with', 'more than', 'at least', 'less than', 'at most']) {
+      counts.push(op !== 'is blank' && at === undefined ? 0 : (await selectFeatures(L, [{ column, op, value: at === undefined ? '' : texts[at] }], false)).length);
+    }
+    parts.push(counts.join(','));
+  }
+  const b = nearBox(L, order[Math.floor(n / 2)]), x0 = b[0] - 0.01, x1 = b[0] + 0.01, y0 = b[1] - 0.01, y1 = b[1] + 0.01;
+  const inside = insideRing(L, [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0]);
+  self.postMessage({ type: 'selectTestResult', id: m.id, line: `Cross=${L.name}|${n}|${parts.join('|')}|${order.filter(inside).length}` });
 }
 
 // ======================================================================================

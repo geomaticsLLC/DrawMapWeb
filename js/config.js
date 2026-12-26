@@ -814,3 +814,17 @@ function hex(h) {
 export function cssColor(rgb, alpha = 1) {
   return alpha === 1 ? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` : `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
 }
+
+/** rows ([field, value]) in the order chosen; the first areaRows (Calculated area) stay first.  Numbers go by size and before
+ *  text; capitals do not count; a blank value is always last; equal ones keep the file's order.  (As RecordDialog.vb in DrawMapPC2.) */
+export function sortRecordRows(rows, areaRows, { column, down }) {
+  if (column < 0) return rows;
+  const body = rows.slice(areaRows).map((row) => {
+    const text = String(row[column] ?? '').trim();
+    const isNumber = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text);
+    return { row, kind: text === '' ? 2 : isNumber ? 0 : 1, value: isNumber ? Number(text) : text.toUpperCase() };
+  });
+  const compare = (a, b) => a.kind - b.kind || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+  const filled = body.filter((b) => b.kind < 2).sort((a, b) => (down ? compare(b, a) : compare(a, b)));
+  return [...rows.slice(0, areaRows), ...filled.map((b) => b.row), ...body.filter((b) => b.kind === 2).map((b) => b.row)];
+}

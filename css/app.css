@@ -207,12 +207,12 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #recordDlg { width: min(560px, 95vw); }
 #recordInfo { white-space: pre-line; }
 .tableWrap { max-height: 60vh; overflow: auto; border: 1px solid #ccc; }
-#recordTable, #nearTable { border-collapse: collapse; width: 100%; }
-#recordTable th, #recordTable td, #nearTable th, #nearTable td { border: 1px solid #ddd; padding: 2px 6px; text-align: left; vertical-align: top; }
-#recordTable th, #nearTable th { background: #f3f3f3; position: sticky; top: 0; padding: 0; }
-#recordTable th button, #nearTable th button { font: inherit; font-weight: 600; width: 100%; text-align: left; padding: 3px 6px; border: 0; background: none; color: inherit; cursor: pointer; }
-#recordTable th button:hover, #nearTable th button:hover { background: #dfe9f5; }
-#recordTable th button span, #nearTable th button span { margin-left: 6px; font-size: 0.8em; }
+#recordTable, .hitTable { border-collapse: collapse; width: 100%; }
+#recordTable th, #recordTable td, .hitTable th, .hitTable td { border: 1px solid #ddd; padding: 2px 6px; text-align: left; vertical-align: top; }
+#recordTable th, .hitTable th { background: #f3f3f3; position: sticky; top: 0; padding: 0; }
+#recordTable th button, .hitTable th button { font: inherit; font-weight: 600; width: 100%; text-align: left; padding: 3px 6px; border: 0; background: none; color: inherit; cursor: pointer; }
+#recordTable th button:hover, .hitTable th button:hover { background: #dfe9f5; }
+#recordTable th button span, .hitTable th button span { margin-left: 6px; font-size: 0.8em; }
 #recordTable td:first-child { white-space: nowrap; width: 160px; }
 #msgDlg { max-width: min(700px, 95vw); }
 #noteDlg { padding: 16px 24px; }
@@ -279,10 +279,25 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #nearLine input { font: inherit; width: 70px; }
 #nearLine button { font: inherit; padding: 1px 12px; }
 #nearInfo { padding: 6px 10px; white-space: pre-line; }
-#nearTableWrap { max-height: 260px; overflow: auto; margin: 0 10px 8px; user-select: text; }
-#nearTable tbody tr { cursor: pointer; }
-#nearTable tbody tr:hover { background: #e3eefa; }
-#nearTable tbody tr.sel { background: #cce4f7; }
+.hitWrap { max-height: 260px; overflow: auto; margin: 0 10px 8px; user-select: text; }
+.hitTable tbody tr { cursor: pointer; }
+.hitTable tbody tr:hover { background: #e3eefa; }
+.hitTable tbody tr.sel { background: #cce4f7; }
+/* Find > Select by attribute. */
+#selectPanel { width: 600px; }
+#selHint { padding: 6px 10px; border-bottom: 1px solid #ccc; }
+#selRules { padding: 6px 10px 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; }
+#selRules select, #selRules input, #selRules button, #selValues { font: inherit; min-width: 0; }
+#selLayer { grid-column: 2 / -1; justify-self: start; max-width: 100%; }
+.selValues { display: flex; align-items: center; gap: 4px; }
+.selValue { width: 150px; }
+.selValueB { width: 80px; }
+.selValues button { padding: 1px 6px; margin-left: -4px; }
+.selLine { padding: 6px 10px 0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+#selFind { font: inherit; padding: 1px 12px; }
+#selInfo { padding: 6px 10px; white-space: pre-line; }
+#selValues { position: absolute; z-index: 2; max-width: calc(100% - 12px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+#selValues[hidden] { display: none; }
 /* Distance, the Profile button: the elevation profile (the chart is drawn into the canvas). */
 #profilePanel { width: 640px; }
 #profileInfo { padding: 6px 10px; white-space: pre-line; }

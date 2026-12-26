@@ -305,7 +305,7 @@ PENALTY_FACTOR=3
 DEFAULT_SPEED_MPH=25
 SNAP_TOLERANCE_M=1
 
-'---------------- Tools > Find > What's Here: what is listed for a layer at the spot clicked.
+'---------------- Tools > Show > What's Here: what is listed for a layer at the spot clicked.
 'LAYERn_WHATS_HERE=FIELD, FIELD:word before it ...  CALC_ACRES is the area calculated from the shape.  Without it: the layer's MapTip, else a name field.
 'LAYERn_WHATS_HERE_LABEL is the word at the start of the line (else the Shape file's name).
 LAYER2_WHATS_HERE_LABEL=Nearest street

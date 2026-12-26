@@ -19,7 +19,7 @@ the same tools as the Windows DrawMap:
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
-- What's Here (**Tools ▾ → Find ▸ → What's Here**): click a spot on the map and a small window lists what is there: the
+- What's Here (**Tools ▾ → Show ▸ → What's Here**): click a spot on the map and a small window lists what is there: the
   latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
   town, zones, building, flood zone, conserved land and water the spot is in. Layers that are turned off are searched
   too; point layers are not. Each click makes a new list; Cancel, Esc or another tool ends it (settings: see below)
@@ -30,6 +30,14 @@ the same tools as the Windows DrawMap:
   overlapping is 0 ft. Click a row to show that feature in gold, or a heading to sort. Copy puts the list on the clipboard;
   Save CSV downloads it with every field of the .dbf file. The columns are the layer's `LAYERn_WHATS_HERE` fields, else its
   `LAYERn_MAPTIP` fields, else a name field. At most the nearest 10,000 are listed
+- Select by attribute (**Tools ▾ → Find ▸ → Select by attribute**): finds features by what is in their records, for example
+  parcels over 5 acres or crashes since 2023. Choose a layer (any one, also when it is turned off) and up to three rules: a
+  field, a comparison (is, is not, contains, starts with, more than, at least, less than, at most, between, is blank, is not
+  blank) and a value, typed or picked from the values in the file; then whether all the rules must match or any one is enough.
+  Polygon layers have one more field, Calculated acres. Capitals do not count; numbers are compared as numbers, other values
+  as text. What matches is shown in blue and listed (polygons with their total acres); click a row to show that feature in
+  gold, or a heading to sort. "Only in the area shown on the map" limits the search, and Zoom to all shows everything found.
+  The table and Copy have at most 10,000 rows; the map and Save CSV have everything
 - Find a street (**Tools ▾ → Find ▸ → Street…**): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
   is highlighted in yellow until Esc or the next Find.
@@ -139,9 +147,9 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 
 **Measure ▸** holds Distance and Area by polygon.
 
-**Find ▸** has What's Here and Within a distance first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
+**Find ▸** has Within a distance and Select by attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
-**Show ▸** has three groups, separated by lines: Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
+**Show ▸** has three groups, separated by lines: What's Here, Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
 A tool that stays on (Start-Stop, Multi-Stop, Distance, Area by polygon, ID) shows as pressed in the
@@ -547,7 +555,7 @@ choice in the legend is kept from then on. The default is `F`.
 
 ### What's Here (WHATS_HERE)
 
-**Tools ▾ → Find ▸ → What's Here** (Windows and web; not the phone version) works without any settings: for each
+**Tools ▾ → Show ▸ → What's Here** (Windows and web; not the phone version) works without any settings: for each
 layer it shows the feature's MapTip, or else the first field whose name looks like a name (such as TOWN or ZONE), or
 else just `yes`. Two settings choose what it shows:
 

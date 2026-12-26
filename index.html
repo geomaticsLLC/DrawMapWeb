@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261226:06">
+  <meta name="published" content="20261226:07">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=122">
+  <link rel="stylesheet" href="css/app.css?v=123">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -48,8 +48,8 @@
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Find</button>
           <div class="subMenu" role="menu">
-            <button id="btnWhatsHere" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click a spot on the map to list the parcel, street, town, zones, water and elevation there" disabled>What's Here</button>
             <button id="btnNear" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List what is within a distance of a feature, for example all crashes within 1,000 ft of an intersection" disabled>Within a distance</button>
+            <button id="btnSelect" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Find features by what is in their records, for example parcels over 5 acres" disabled>Select by attribute</button>
             <hr class="menuSep" role="separator">
             <div id="findItems"></div>
             <hr class="menuSep" role="separator">
@@ -59,6 +59,7 @@
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Show</button>
           <div class="subMenu" role="menu">
+            <button id="btnWhatsHere" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click a spot on the map to list the parcel, street, town, zones, water and elevation there" disabled>What's Here</button>
             <button id="btnCopyLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: each Lat, Lon is listed and copied to the clipboard" disabled>Lat-Lon</button>
             <button id="btnElevation" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: the height of each is listed, read from the contours (needs a contour layer)" disabled>Elevation</button>
             <div class="subWrap">
@@ -142,8 +143,20 @@
         <label for="nearFeet">Distance in feet:</label><span><input id="nearFeet" type="text" inputmode="decimal" autocomplete="off" value="500"> <button type="button" id="nearFind" disabled>Find</button></span>
       </div>
       <div id="nearInfo" aria-live="polite"></div>
-      <div id="nearTableWrap"><table id="nearTable"><thead><tr></tr></thead><tbody></tbody></table></div>
+      <div class="hitWrap"><table id="nearTable" class="hitTable"><thead><tr></tr></thead><tbody></tbody></table></div>
       <div class="mkButtons"><button type="button" id="nearCopy" disabled>Copy</button><button type="button" id="nearSave" title="Download the list with every field of the .dbf file as DrawMap_Within_Distance.csv" disabled>Save CSV&hellip;</button><button type="button" id="nearCancel">Cancel</button></div>
+    </div>
+    <!-- Find > Select by attribute: a layer, up to three rules (js/app.js makes their boxes), the features that match, Zoom to all, Copy, Save CSV and Cancel. -->
+    <div id="selectPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Select by attribute</span><button type="button" id="selClose" title="Cancel">&#10005;</button></div>
+      <div id="selHint">Choose a layer, then a field, a comparison and a value.  Click the arrow of the value box to pick from the values in the file.  The features that match will be highlighted in blue.  Click a row in the table to highlight the feature in yellow on the map.  Click a column heading to sort on that field.</div>
+      <div id="selRules"><label for="selLayer">Layer:</label><select id="selLayer"></select></div>
+      <div class="selLine"><label><input type="radio" name="selMatch" id="selAll" checked> All the rules must match</label><label><input type="radio" name="selMatch" id="selAny"> Any one is enough</label></div>
+      <div class="selLine"><label><input type="checkbox" id="selShown"> Only in the area shown on the map</label><button type="button" id="selFind">Find</button></div>
+      <div id="selInfo" aria-live="polite"></div>
+      <div id="selTableWrap" class="hitWrap"><table id="selTable" class="hitTable"><thead><tr></tr></thead><tbody></tbody></table></div>
+      <div class="mkButtons"><button type="button" id="selZoom" title="Show the whole area of what matches" disabled>Zoom to all</button><button type="button" id="selCopy" disabled>Copy</button><button type="button" id="selSave" title="Download everything that matches, with every field of the .dbf file, as DrawMap_Selection.csv" disabled>Save CSV&hellip;</button><button type="button" id="selCancel">Cancel</button></div>
+      <select id="selValues" size="10" aria-label="The values in the file" hidden></select>
     </div>
     <!-- Distance, the Profile button: the heights along the drawn line, read from the contours (as DrawMapPC2). -->
     <div id="profilePanel" class="toolPanel" hidden>
@@ -299,6 +312,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=122"></script>
+  <script type="module" src="js/app.js?v=123"></script>
 </body>
 </html>

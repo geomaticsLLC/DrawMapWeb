@@ -264,7 +264,9 @@ the small ones, which sets the full map view. The browser keeps the .shp and .rg
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
 showing the old copy). Your own folder is read from your computer, all layers before the map shows.
 
-
+The big layers are read by up to four background workers at the same time, and the page asks for its scripts, the file list and the
+settings together, so on a later visit everything is there in a few seconds. On a slow connection the big files are downloaded one
+after the other in LAYER1..n order, so the roads come first. `files.json` also holds the text of the .prj files.
 
 ## Using it
 

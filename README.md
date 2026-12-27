@@ -565,7 +565,7 @@ choice in the legend is kept from then on. The default is `F`.
 
 ### What's Here (WHATS_HERE)
 
-**Tools ▾ → Show ▸ → What's Here** (Windows and web; not the phone version) works without any settings: for each
+**Tools ▾ → Show ▸ → What's Here** (Windows, web and the phone version; on the phone, tap the spot) works without any settings: for each
 layer it shows the feature's MapTip, or else the first field whose name looks like a name (such as TOWN or ZONE), or
 else just `yes`. Two settings choose what it shows:
 

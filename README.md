@@ -330,8 +330,7 @@ LAYER_ORDER_BOTTOM_TO_TOP=20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
   has 13 layers in the same order, numbered 1 to 13 (no lakes, rivers, small streams, sea level rise, hurricane
-  surge, crashes or daily traffic), no parcel shading, contours that show from 1" = 300 ft with a highlight over 300 ft
-  (here 400 and 200), and the normal size of the parcels' MapTip box.
+  surge, crashes or daily traffic), no parcel shading, and the normal size of the parcels' MapTip box.
 
 ### Filled polygons (FILL_COLOR)
 

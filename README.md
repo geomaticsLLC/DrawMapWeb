@@ -125,9 +125,9 @@ the same tools as the Windows DrawMap:
   Flood Zones, Conserved Lands) turns its fill colors off, leaving its outlines on the map, and another
   click turns them on again. A line layer with colors by a field (Rivers, Small Streams, Trails) works the same way: with its
   colors off its lines are thin and gray. A layer with a list of colors also has a small striped box beside its name.
-  The browser remembers it, as DrawMapPC2 does
+  The browser remembers it, as DrawMapPC does
 - parcels shaded by acres on the Maine map, from pale pink (under 0.25 acre) to dark purple (25 acres and over), as in
-  DrawMapPC2. The acres are calculated from the shapes; they are not surveyed or deeded acres
+  DrawMapPC. The acres are calculated from the shapes; they are not surveyed or deeded acres
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
@@ -441,13 +441,13 @@ Windows program can rewrite such a field as whole numbers, which also shrinks th
 (the Biddeford contours: 5.8 MB to 1.2 MB):
 
 ```
-DrawMapPC2.exe /dbfinteger input.shp output.shp CONTOUR
+DrawMapPC.exe /dbfinteger input.shp output.shp CONTOUR
 ```
 
 It writes `output.dbf` and copies the `.shp`, `.shx`, `.prj` and `.cpg`; the input is not changed.
 Nothing is written if any value is not a whole number. `output_dbfinteger.txt` lists only counts.
 
-To make a big Shape file smaller, `DrawMapPC2.exe /simplify input.shp output.shp 3ft` drops
+To make a big Shape file smaller, `DrawMapPC.exe /simplify input.shp output.shp 3ft` drops
 vertices that change the outline by less than the tolerance (Douglas-Peucker). Where neighboring
 polygons, or lines that meet, share vertices, each shared vertex is kept in both or dropped in
 both, so no gaps or overlaps open between them. The Biddeford 2 ft contours went from 190 MB to
@@ -753,7 +753,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/app.js` | Toolbar, map view, mouse and keyboard, ID, Measure, Window, Drag, scale bar, north arrow. |
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID and What's Here, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
 | `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
-| `js/areatools.js` | The area calculations of Area by polygon and of ID (Calculated area, as `PolygonAreas.vb` in DrawMapPC2), and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
+| `js/areatools.js` | The area calculations of Area by polygon and of ID (Calculated area, as `PolygonAreas.vb` in DrawMapPC), and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
 | `js/routing.js`, `js/routeworker.js` | The road network: Route and the two time areas. They run in their own Web Worker. |
 | `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
 | `js/geo.js` | UTM, Web Mercator and State Plane (Transverse Mercator from the `.prj`) to Lat/Lon, and geodetic distance. These give the same results as DataService2. |

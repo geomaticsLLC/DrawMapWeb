@@ -200,57 +200,61 @@ files everywhere else so they cannot be committed by mistake.
 ## Sample data
 
 `data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
-conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge, crashes, daily traffic and more) with
+conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge, crashes, daily traffic, the Riverwalk and Eastern Trail in Biddeford and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
 
-The flood zones (LAYER11, Maine_Flood_Zones, from FEMA) and the conserved lands (LAYER12, Maine_Conserved_Lands, from the
-State of Maine) cover the whole state and lie under all the other layers. A blank place on the flood layer does not mean
-there is no flood risk, and the conserved land lines are approximate.
+The flood zones (LAYER15, Maine_Flood_Zones, from FEMA) and the conserved lands (LAYER16, Maine_Conserved_Lands, from the
+State of Maine) cover the whole state. They lie under the parcels, so turn off the parcels' colors (click a color box in the
+legend) if the shading hides them. A blank place on the flood layer does not mean there is no flood risk, and the conserved
+land lines are approximate.
 
-The lakes (LAYER13), rivers (LAYER14) and small streams (LAYER15) are the Maine part of the USGS National Atlas water layers
+The lakes (LAYER7), rivers (LAYER8) and small streams (LAYER9) are the Maine part of the USGS National Atlas water layers
 (1:1,000,000 scale), so shorelines are approximate when zoomed far in. The small streams are drawn when zoomed in to
 100,000 ft per inch or closer.
 
-The sea level rise layer (LAYER16, Maine_Sea_Level_Rise) shows the land newly under water when the sea is 1.2, 1.6, 3.9, 6.1,
+The sea level rise layer (LAYER17, Maine_Sea_Level_Rise) shows the land newly under water when the sea is 1.2, 1.6, 3.9, 6.1,
 8.8 or 10.9 feet above the highest astronomical tide, each spot by the lowest level that reaches it. Source: Maine Geological
 Survey, Sea Level Rise/Storm Surge Scenarios, 2018 (P. A. Slovinsky, S. Rickerich and C. H. Halsted, prepared with NOAA funding).
-The hurricane surge layer (LAYER17, Maine_Hurricane_Surge) shows the land the worst case of a Category 1 to 4 hurricane would flood
+The hurricane surge layer (LAYER18, Maine_Hurricane_Surge) shows the land the worst case of a Category 1 to 4 hurricane would flood
 at high tide, by the lowest category that reaches it. Source: NOAA National Hurricane Center, National Storm Surge Risk Maps,
-version 4 (June 2026). Both start turned off: check them in the legend.
+version 4 (June 2026). Both start turned off: check them in the legend. They lie under the parcels too.
 
 These two layers are for general planning only, not for a single parcel, navigation, permits or evacuation; ask local officials for
 those. The sea level scenarios are plain water heights on land surveys from 2006 to 2011. The surge maps leave out waves, rain and
 river flooding, and no single hurricane floods the whole area shown. The shapes were simplified for this map (lines moved up to about 10 feet
 for sea level and 25 feet for surge, and areas under about 0.1 and 0.2 acre left out), so a blank place does not mean no risk.
 
-The crash layer (LAYER18, Maine_Crashes) has a dot for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
+The crash layer (LAYER4, Maine_Crashes) has a dot for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
 by the worst injury, and drawn at 5,000 feet to the inch or closer. Of several crashes at one spot the worst is on top, and ID and
 the MapTip show that one with the number of crashes there. Source: MaineDOT Crash Locations - 5 Years. The daily traffic layer
-(LAYER19, Maine_Daily_Traffic) colors the public roads by the average number of vehicles a day over the year (factored AADT).
+(LAYER6, Maine_Daily_Traffic) colors the public roads by the average number of vehicles a day over the year (factored AADT).
 Source: MaineDOT Public Roads; lines simplified by up to 1 meter. Both were downloaded on December 25, 2026, and start turned off.
 
 A crash's position comes from the road and mileage in its record, so a dot can be a little off. More crashes on a road does not by
 itself mean it is more dangerous: busy roads have more. The traffic numbers are yearly averages, and many may be estimates rather than
 counts. MaineDOT disclaims responsibility for damages from use of the data.
 
+The Riverwalk and Eastern Trail layer (LAYER11, Riverwalk_and_Eastern_Trail) shows the trails in Biddeford as brown lines.
+
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
-every layer, after the layer's last line, for example:
+most layers, after the layer's last line, for example:
 
 ```
-'LAYER1_MAPTIP_FORMAT={RD1} & {RD2}
-'LAYER1_MIN_SCALE=
-'LAYER1_MAX_SCALE=
-'LAYER1_COUNT_GROUP=TOWN
-'LAYER1_COUNT_SUM=
+'LAYER3_MAPTIP_FORMAT={RD1} & {RD2}
+'LAYER3_MIN_SCALE=
+'LAYER3_MAX_SCALE=
+'LAYER3_COUNT_GROUP=TOWN
+'LAYER3_COUNT_SUM=
 ```
 
 A line that starts with an apostrophe is a comment, so the stubs change nothing. To use one, remove
 the apostrophe and fill in the value (a blank value means no setting); see MapTips, Zoom limits and
-Counts within a box below. LAYER1 and LAYER2 have examples from fields the file already names; the
-other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs, and the
-phone site keeps its own copy of this file, which wins there, so change both to change both maps
+Counts within a box below. LAYER3 and LAYER5 have examples from fields the file already names; the
+other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs and
+the same layer numbers. The phone site keeps its own copy of this file, which wins there, with the earlier layer numbers and
+drawing order (the parcels are LAYER4 there), so go by the Shape file's name when you change both
 (except `LAYERn_MAPTIP_SIZE`, which only DrawMapWeb reads).
 
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
@@ -268,7 +272,7 @@ showing the old copy). Your own folder is read from your computer, all layers be
 
 The big layers are read by up to four background workers at the same time, and the page asks for its scripts, the file list and the
 settings together, so on a later visit everything is there in a few seconds. On a slow connection the big files are downloaded one
-after the other in LAYER1..n order, so the roads come first. `files.json` also holds the text of the .prj files.
+after the other in LAYER1..n order (those that start turned off last), so the roads come first. `files.json` also holds the text of the .prj files.
 
 ## Using it
 
@@ -304,18 +308,17 @@ Which layer is drawn on top can be set whatever its LAYERn number (Windows, web 
 version):
 
 ```
-LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,5,2,1,6,9
+LAYER_ORDER_BOTTOM_TO_TOP=20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1
 ```
 
 | Setting | Meaning |
 |---|---|
-| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER12 (the conserved lands) is drawn first, under everything, and LAYER9 (the geodetic control points) last, on top. |
+| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER20 (the towns) is drawn first, under everything, and LAYER1 (the geodetic control points) last, on top. |
 
 - The LEGEND lists the layers in the reverse order they are drawn. The layer on top of the
   Legend list is drawn last, topmost. The layer at the bottom of the Legend list is drawn first,
-  bottommost. With the example the legend reads, from the top: LAYER9, LAYER6, LAYER1, LAYER2,
-  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10, LAYER13, LAYER14, LAYER15, LAYER11, LAYER12.
-- The LAYERn numbers themselves do not change: the other settings still use them, and the status
+  bottommost. With the example the legend reads LAYER1 to LAYER20 from the top.
+- The LAYERn numbers do not have to follow the drawing order: the other settings always use them, and the status
   bar counts still list LAYER1 first.
 - A layer left out of the list is drawn first, under the listed layers (the highest number
   first), so it is at the bottom of the legend. A number above `NUM_LAYERS_TO_DISPLAY` is
@@ -325,8 +328,8 @@ LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  has the same settings, contours included, except that it has no lakes, rivers or small streams, no
-  parcel shading, and the normal size of the parcels' MapTip box.
+  has its own layer numbers and drawing order, 12 layers (no lakes, rivers, small streams, sea level rise, hurricane
+  surge, crashes, daily traffic or Riverwalk), no parcel shading, and the normal size of the parcels' MapTip box.
 
 ### Filled polygons (FILL_COLOR)
 
@@ -460,8 +463,8 @@ both, so no gaps or overlaps open between them. The Biddeford 2 ft contours went
 A line layer can show labels, such as street names, when you zoom in (both versions):
 
 ```
-LAYER2_LABEL_FIELDS=StreetName,Suffix
-LAYER2_LABEL_SCALE=500
+LAYER5_LABEL_FIELDS=StreetName,Suffix
+LAYER5_LABEL_SCALE=500
 ```
 
 | Setting | Meaning |
@@ -501,11 +504,11 @@ A layer can show a small box with some of its fields when the mouse rests on one
 features (Windows and web; the phone version, which has no mouse, shows it when a feature is tapped):
 
 ```
-LAYER2_MAPTIP=STREETNAME,SUFFIX
-LAYER2_MAPTIP_COLOR=WHITE
-LAYER2_MAPTIP_OPACITY=78
-LAYER2_MAPTIP_FIELD_NAMES=F
-LAYER2_MAPTIP_COMMA=F
+LAYER5_MAPTIP=STREETNAME,SUFFIX
+LAYER5_MAPTIP_COLOR=WHITE
+LAYER5_MAPTIP_OPACITY=78
+LAYER5_MAPTIP_FIELD_NAMES=F
+LAYER5_MAPTIP_COMMA=F
 ```
 
 | Setting | Meaning |
@@ -525,7 +528,7 @@ The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
   anywhere; a point or line within reach comes first, and of polygons that overlap the smallest. Layers that are turned off in the
   legend show no MapTips.
 - The text in the box is smaller than the other text (72%, as in Windows and on the phone), so the
-  box covers little of the map. The parcels (LAYER6) of the Maine sample data have a box 1.5 times
+  box covers little of the map. The parcels (LAYER2) of the Maine sample data have a box 1.5 times
   as big.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
@@ -541,7 +544,7 @@ A layer can be drawn only at some map scales (Windows and web, and the phone ver
 example parcels only when zoomed in:
 
 ```
-LAYER4_MAX_SCALE=2000
+LAYER14_MAX_SCALE=2000
 ```
 
 | Setting | Meaning |
@@ -566,8 +569,8 @@ layer it shows the feature's MapTip, or else the first field whose name looks li
 else just `yes`. Two settings choose what it shows:
 
 ```
-LAYER4_WHATS_HERE=Property_L, LinkID:Map-Block-Lot, LUZone:Zone, CALC_ACRES
-LAYER4_WHATS_HERE_LABEL=Parcel
+LAYER14_WHATS_HERE=Property_L, LinkID:Map-Block-Lot, LUZone:Zone, CALC_ACRES
+LAYER14_WHATS_HERE_LABEL=Parcel
 ```
 
 | Setting | Meaning |
@@ -586,8 +589,8 @@ in a box you drag on the map, for each layer drawn there, and can total a number
 example parcels by zone with their total acres:
 
 ```
-LAYER4_COUNT_GROUP=ZONE
-LAYER4_COUNT_SUM=ACRES
+LAYER14_COUNT_GROUP=ZONE
+LAYER14_COUNT_SUM=ACRES
 ```
 
 | Setting | Meaning |
@@ -715,10 +718,10 @@ until Esc or the next Find. Each index is built from its .DBF file at its first 
 A line layer with house-number ranges gets an **Address…** item in the **Tools ▾ → Find ▸** list (Windows, web and the phone version):
 
 ```
-LAYER2_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
-LAYER2_ADDRESS_STREET=STREETNAME,SUFFIX
-LAYER2_ADDRESS_TOWN=LCITY
-LAYER2_ADDRESS_ORDER=3
+LAYER5_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
+LAYER5_ADDRESS_STREET=STREETNAME,SUFFIX
+LAYER5_ADDRESS_TOWN=LCITY
+LAYER5_ADDRESS_ORDER=3
 ```
 
 | Setting | Meaning |
@@ -736,8 +739,8 @@ number is in no range, the message gives the street's lowest and highest numbers
 
 ```
 STREET_SUFFIX_FILE=Street_Suffixes.csv
-LAYER2_LOOKUP_FIELDS=StreetName,Suffix,LCity
-LAYER2_LOOKUP_SUFFIX=Suffix
+LAYER5_LOOKUP_FIELDS=StreetName,Suffix,LCity
+LAYER5_LOOKUP_SUFFIX=Suffix
 ```
 
 | Setting | Meaning |

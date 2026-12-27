@@ -56,6 +56,8 @@ the same tools as the Windows DrawMap:
   [Markups](#markups-your-own-points-and-lines) below).
 - Save or Print Map (**Tools ▾ → Save or Print Map…**): puts the map now on the screen on a page with a title, legend, scale and
   north arrow, and saves it as a PDF or PNG file or prints it (see [Save or Print Map](#save-or-print-map) below).
+- Share this view (**Tools ▾ → Share this view…**): copies a web link that opens the map at the same place, scale and layers
+  (see [Share this view](#share-this-view) below).
 - Google Map (**Tools ▾ → Show ▸ → Google ▸ → Map**): opens Google Maps in a new tab at the center of the map, at
   about the same scale. Google uses whole zoom levels only, so its scale is within about 1.4
   times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
@@ -143,7 +145,7 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 1. Shortcuts…
 2. ID, Measure ▸
 3. Find ▸, Show ▸, Route ▸
-4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…, Save or Print Map…
+4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…, Save or Print Map…, Share this view…
 
 **Measure ▸** holds Distance and Area by polygon.
 
@@ -620,6 +622,16 @@ legend, the scale with the north arrow, and the date can each be left off, and a
   per inch, not copied from the screen. Paper has another shape than the window, so a little more map may show at two sides.
 - The legend lists only the layers that are drawn. The scale (`1" =`) is that of the paper: print at actual size (100%).
 - **Save As…** writes a PDF or PNG file, and **Print…** opens the browser's own print window. Nothing is uploaded.
+
+### Share this view
+
+**Tools ▾ → Share this view…** makes a web link that opens the map at the place, scale, rotation and layers now on the screen.
+Check **Mark the center of the map with a dot** to point out the spot, then **Copy link** and paste it into an email or a text message.
+
+- The person who opens the link needs nothing but a browser. Their own saved view and layer choices are not changed.
+- The link does not carry bookmarks, markups, measurements, routes or turned-off colors.
+- With a map opened from a folder on your computer, the link opens the published map at the same place, with its own layers.
+- Anyone who has the link can see which place it shows.
 
 ### Bookmarks (saved map views)
 

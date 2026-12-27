@@ -326,6 +326,13 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #scTable td { padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
 #scTable td:first-child { font-weight: 600; }
 
+/* Share this view: at the top right, so the dot at the center of the map shows. */
+#shareDlg { width: min(430px, 94vw); box-sizing: border-box; margin: 48px 12px auto auto; }
+#shLink { font: inherit; width: 100%; box-sizing: border-box; padding: 3px 5px; }
+#shNote[hidden] { display: none; }
+#shareDlg p { margin: 0; }
+#noteText { white-space: pre-line; }
+
 /* Save or Print Map: the choices at the left, the preview at the right, the buttons below (Cancel last). */
 #saveMapDlg { width: min(800px, 96vw); max-width: 96vw; box-sizing: border-box; }
 .pgBody { display: flex; gap: 14px; }

@@ -3,9 +3,9 @@
 // data folder and offers window.drawmapTest for automated checks; every check reports counts
 // and timings only, never the contents of the files.
 
-import { HttpFolder, folderFromFileList } from './sources.js?v=125';
-import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=125';
-import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=125';
+import { HttpFolder, folderFromFileList } from './sources.js?v=126';
+import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=126';
+import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=126';
 
 export function install(app) {
   const t = {

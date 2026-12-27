@@ -236,7 +236,8 @@ A crash's position comes from the road and mileage in its record, so a dot can b
 itself mean it is more dangerous: busy roads have more. The traffic numbers are yearly averages, and many may be estimates rather than
 counts. MaineDOT disclaims responsibility for damages from use of the data.
 
-The Riverwalk and Eastern Trail layer (LAYER11, Riverwalk_and_Eastern_Trail) shows the trails in Biddeford as brown lines.
+The Riverwalk and Eastern Trail layer (LAYER11, Riverwalk_and_Eastern_Trail) shows the trails in Biddeford as brown lines,
+with a MapTip that names the branch. DrawMapPhone has it too, as LAYER6.
 
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
 most layers, after the layer's last line, for example:
@@ -253,8 +254,8 @@ A line that starts with an apostrophe is a comment, so the stubs change nothing.
 the apostrophe and fill in the value (a blank value means no setting); see MapTips, Zoom limits and
 Counts within a box below. LAYER3 and LAYER5 have examples from fields the file already names; the
 other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs and
-the same layer numbers. The phone site keeps its own copy of this file, which wins there, with the earlier layer numbers and
-drawing order (the parcels are LAYER4 there), so go by the Shape file's name when you change both
+the same layer numbers. The phone site keeps its own copy of this file, which wins there, with its layers in the same
+order but numbered 1 to 13 (the parcels are LAYER9 there), so go by the Shape file's name when you change both
 (except `LAYERn_MAPTIP_SIZE`, which only DrawMapWeb reads).
 
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
@@ -328,8 +329,9 @@ LAYER_ORDER_BOTTOM_TO_TOP=20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  has its own layer numbers and drawing order, 12 layers (no lakes, rivers, small streams, sea level rise, hurricane
-  surge, crashes, daily traffic or Riverwalk), no parcel shading, and the normal size of the parcels' MapTip box.
+  has 13 layers in the same order, numbered 1 to 13 (no lakes, rivers, small streams, sea level rise, hurricane
+  surge, crashes or daily traffic), no parcel shading, contours that show from 1" = 300 ft with a highlight over 300 ft
+  (here 400 and 200), and the normal size of the parcels' MapTip box.
 
 ### Filled polygons (FILL_COLOR)
 

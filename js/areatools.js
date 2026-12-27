@@ -52,7 +52,7 @@ function ringInside(a, b) {
  * Area of a polygon feature in square meters, for ID.  parts: its rings, each [lon, lat, lon, lat, ...].
  * A ring inside an odd number of larger rings is a hole and is subtracted; the others are added.
  * The direction a ring was drawn in is not used, because some files do not follow the standard.
- * The same rule as PolygonAreas.vb in DrawMapPC2.
+ * The same rule as PolygonAreas.vb in DrawMapPC.
  */
 export function featureAreaSqMeters(parts) {
   const rings = [];

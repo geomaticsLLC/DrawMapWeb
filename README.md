@@ -1,4 +1,4 @@
-# DrawMapWeb2
+# DrawMapWeb
 
 DrawMap in a web browser. It draws the ESRI Shape file layers named in
 `DrawMap_LinesAndPoints.cfg`: points, lines and polygon outlines, in Lat/Lon, UTM, Web
@@ -67,7 +67,7 @@ the same tools as the Windows DrawMap:
   Some browsers (Safari) hold the new tab back, because finding the street takes a moment after
   the click; then the Street View window shows an **Open Street View** button, and clicking it opens
   Street View there.
-  Like Google Map, this sends only that point to Google. DrawMapPhone2 has it too:
+  Like Google Map, this sends only that point to Google. DrawMapPhone has it too:
   **Tools ▾ → Show → Street View**, then tap a street.
 - Route (**Tools ▾ → Route ▸**, when the data has a road network): the fastest route, with its streets listed in miles. **Start-Stop**: click the start, then the stop; the next click starts another route, and every route found is listed. **Multi-Stop**: click the start, then each stop; each stop adds a leg, listed with the running total, and a right-click finishes the route. **Export to Google** opens the route as Google Maps driving directions. Esc, Cancel or another tool ends the tool and removes the route.
 - Distance (**Tools ▾ → Measure ▸ → Distance**): each segment's bearing and distance, and the total distance, in feet and
@@ -79,7 +79,7 @@ the same tools as the Windows DrawMap:
   lowest and highest point, the climb, the descent and the steepest slope (over 20 ft or more).
   Moving the mouse over the chart shows the height there and a red dot on the map line; where the
   same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
-  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone2 has it too: its Profile button is under End.
+  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone has it too: its Profile button is under End.
 - Area by polygon (**Tools ▾ → Measure ▸ → Area by polygon**): click the corners, then right-click to finish; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
@@ -95,7 +95,7 @@ the same tools as the Windows DrawMap:
   and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
   they are drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
   says `near` that value, and outside the contours `not known`. Cancel or Esc ends it.
-  DrawMapPhone2 shows the height at the top of the map.
+  DrawMapPhone shows the height at the top of the map.
 - a scale bar and a north arrow
 - the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
   inch of screen, in the legend's colors (see-through white with a thin gray border). Above 5,280 ft
@@ -129,7 +129,7 @@ the same tools as the Windows DrawMap:
 - parcels shaded by acres on the Maine map, from pale pink (under 0.25 acre) to dark purple (25 acres and over), as in
   DrawMapPC. The acres are calculated from the shapes; they are not surveyed or deeded acres
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
-  long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
+  long legend covers less of the map; DrawMapPhone uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
 - a notice when a new version is published: the page checks the site when it opens, every 30
   minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
@@ -200,7 +200,7 @@ files everywhere else so they cannot be committed by mistake.
 `data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
 conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge, crashes, daily traffic and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
-the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
+the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
 
 The flood zones (LAYER11, Maine_Flood_Zones, from FEMA) and the conserved lands (LAYER12, Maine_Conserved_Lands, from the
@@ -249,7 +249,7 @@ the apostrophe and fill in the value (a blank value means no setting); see MapTi
 Counts within a box below. LAYER1 and LAYER2 have examples from fields the file already names; the
 other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs, and the
 phone site keeps its own copy of this file, which wins there, so change both to change both maps
-(except `LAYERn_MAPTIP_SIZE`, which only DrawMapWeb2 reads).
+(except `LAYERn_MAPTIP_SIZE`, which only DrawMapWeb reads).
 
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
 .prj) and a `DrawMap_LinesAndPoints.txt`, run `tools/make-manifest.ps1` (GitHub Pages can't list
@@ -511,7 +511,7 @@ LAYER2_MAPTIP_COMMA=F
 | `LAYERn_MAPTIP` | The fields shown, separated by commas. All on one line in the box. |
 | `LAYERn_MAPTIP_COLOR` | The box color, written like `SYMBOL_COLOR` (default: white, like the legend). |
 | `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
-| `LAYERn_MAPTIP_SIZE` | The size of the box and its text, in percent, 50 to 300 (default: 100). Only DrawMapWeb2 has this setting. |
+| `LAYERn_MAPTIP_SIZE` | The size of the box and its text, in percent, 50 to 300 (default: 100). Only DrawMapWeb has this setting. |
 | `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
 | `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
 | `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. |

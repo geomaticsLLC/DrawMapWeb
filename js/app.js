@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=124';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=124';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=124';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=124';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=124';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=125';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=125';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=125';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=125';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=125';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261226:07.1';
+const PUBLISHED = '20261227:04';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=124', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=125', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -848,7 +848,7 @@ function setupLookup() {
     if (lc.address) lookups.push({ layerIndex, order: lc.address.order, label: lc.address.label, address: lc.address, built: null, lastText: '' });
   });
   lookups.sort((a, b) => a.order - b.order || a.layerIndex - b.layerIndex || (a.address ? 1 : 0) - (b.address ? 1 : 0));
-  // As DrawMapPC2: Address..., Street... and Intersection... always come first (greyed out when the
+  // As DrawMapPC: Address..., Street... and Intersection... always come first (greyed out when the
   // config file has none); the first address Find goes on Address..., the lookup labelled Street on
   // Street..., the one labelled Intersection on Intersection...; any other follows them.
   const fixed = { address: null, street: null, intersection: null };
@@ -1182,7 +1182,7 @@ function drawGoToDot() {
   ctx.stroke();
 }
 
-// ---- Show > Counts within a box (as DrawMapPC2's MainForm.Count.vb) ----
+// ---- Show > Counts within a box (as DrawMapPC's MainForm.Count.vb) ----
 // Drag a box on the map: the features of each layer drawn on the map that have any part inside it
 // are counted and listed in the Counts within a box window; a layer with LAYERn_COUNT_SUM also gets the
 // totals of those number fields, and one with LAYERn_COUNT_GROUP a line per value of that field.
@@ -1509,8 +1509,8 @@ function setLegendFolded(folded) {
 }
 
 const LEGEND_TITLE = 'LEGEND';
-const LEGEND_ROW_SCALE = 0.8;           // A legend row is this much of the text's line height (as DrawMapPC2's LegendRowScale).
-const LEGEND_FONT_SCALE = 0.8;           // The legend's text is a little smaller than the rest (as DrawMapPC2), so its rows are closer.
+const LEGEND_ROW_SCALE = 0.8;           // A legend row is this much of the text's line height (as DrawMapPC's LegendRowScale).
+const LEGEND_FONT_SCALE = 0.8;           // The legend's text is a little smaller than the rest (as DrawMapPC), so its rows are closer.
 function drawLegend(R) {
   legendRows = cfg ? cfg.layers.map(() => null) : [];
   legendTitleRect = null;
@@ -2053,7 +2053,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=124', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=125', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3052,7 +3052,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-// ---- Keyboard shortcuts (as DrawMapPC2's MainForm.Keys.vb) ----
+// ---- Keyboard shortcuts (as DrawMapPC's MainForm.Keys.vb) ----
 // Each key does what its button does (nothing while that button is grayed out).  Not taken
 // while typing in a box, with Ctrl, Alt or Cmd held, or while a box (dialog) is open.
 const SHORTCUT_HELP = [
@@ -3439,7 +3439,7 @@ function drawCheckBox(x, y, size, checked) {
 // line, in the layer's MAPTIP_COLOR at MAPTIP_OPACITY (default the LEGEND box's white at 78%), with
 // the LEGEND box's thin border.  It goes when the mouse moves away, the map moves or the mouse
 // leaves the map; near another feature it shows that one.  Only the record under the mouse is read
-// from the .DBF (see mapTip in worker.js).  As MainForm.MapTips.vb in DrawMapPC2.
+// from the .DBF (see mapTip in worker.js).  As MainForm.MapTips.vb in DrawMapPC.
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
 // with Tools > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
@@ -3760,7 +3760,7 @@ function newBookmark() {
 }
 
 
-// ---- Mark Here (as DrawMapPC2): the Bookmarks panel's Mark Here saves the view under the next
+// ---- Mark Here (as DrawMapPC): the Bookmarks panel's Mark Here saves the view under the next
 // number and marks the center of the map with that number in a red circle.  The numbers go up
 // from one visit to the next: the next number is kept with the marks in this browser.
 let marks = { next: 1, points: {} };    // points: {name: [lon, lat]}.
@@ -4108,7 +4108,7 @@ function midwayAlong(pts) {
 }
 
 // ======================================================================================
-// Save or Print Map (as MainForm.SaveMap.vb in DrawMapPC2; the paper sizes and the PDF file are in savemap.js)
+// Save or Print Map (as MainForm.SaveMap.vb in DrawMapPC; the paper sizes and the PDF file are in savemap.js)
 // Puts the map now on the screen on a page: a title, the map in a frame, the legend (only the layers that are drawn, without
 // check boxes), the scale, scale bar and north arrow, and the date.  The page is saved as a PDF or PNG file, or printed.
 // It shows everything in the map window, drawn again at PAGE_DPI (not a copy of the screen), so it is sharp; the paper's shape
@@ -4487,7 +4487,7 @@ function endOtherTools(keep) {
   if (rotateMode && keep !== ui.rotate) setRotateMode(false);
 }
 
-// ---- The window of a Show, Route or Google tool (as DrawMapPC2): what to do, the results, an
+// ---- The window of a Show, Route or Google tool (as DrawMapPC): what to do, the results, an
 // optional button (Export to Google) and Cancel.  kind: 'measure', 'copy', 'elev', 'route',
 // 'drive' or 'street'.  The tool's own set...Mode opens and closes it; Cancel (or ✕) ends the tool.
 let showWin = null;                     // {kind}, or null.
@@ -4530,7 +4530,7 @@ function endShowTool() {
   canvas.focus();
 }
 
-// ---- Elevation profile (Distance, the Profile button; as DrawMapPC2's MainForm.Profile.vb) ----
+// ---- Elevation profile (Distance, the Profile button; as DrawMapPC's MainForm.Profile.vb) ----
 // Draw a line with Distance, then press Profile: the heights along the line are read from the
 // contour layer (the first line layer with LAYERn_INDEX_FIELD, whose field holds each line's
 // elevation).  Every place where the line crosses a contour is a point of the profile: its
@@ -4964,7 +4964,7 @@ ui.streetView.onclick = () => {
   if (data) setStreetViewMode(!streetViewMode);
 };
 
-// ---- Show > Elevation (as DrawMapPC2's MainForm.Elevation.vb): each click lists the height there ----
+// ---- Show > Elevation (as DrawMapPC's MainForm.Elevation.vb): each click lists the height there ----
 // The height is read from the contour layer (profileLayer), whether or not it is drawn: worker.js, pointHeight.
 const ELEV_HINT = 'Left-click a spot on the map: its elevation is listed here, read from the contours around it.  ' +
   'Click as many spots as you like.  Cancel or Esc ends Elevation.';
@@ -5013,7 +5013,7 @@ async function elevationClick(p) {
 }
 ui.elevation.onclick = () => { closeToolsMenu(); if (data) setElevMode(!elevMode); };
 
-// ---- Show > What's Here (as DrawMapPC2's MainForm.WhatsHere.vb): each click lists what is at the spot ----
+// ---- Show > What's Here (as DrawMapPC's MainForm.WhatsHere.vb): each click lists what is at the spot ----
 // The polygon of every polygon layer the spot is in, the nearest line of the line layers with MAPTIP or
 // WHATS_HERE, and the elevation, also from layers that are turned off: worker.js, whatsHere.
 const WHATS_PROMPT = "What's Here: left-click a spot on the map to list what is there.  Esc, Cancel or another tool ends it.";
@@ -5068,7 +5068,7 @@ async function whatsHereClick(p) {
 }
 ui.whatsHere.onclick = () => { closeToolsMenu(); if (data) setWhatsMode(!whatsMode); };
 
-// ---- Find > Within a distance (as DrawMapPC2's MainForm.Near.vb) ----
+// ---- Find > Within a distance (as DrawMapPC's MainForm.Near.vb) ----
 // Two lists choose the layers: Find on layer (what is listed) and Using one feature from layer (what is clicked), for
 // example all crashes within 1,000 ft of an intersection.  Any layer can be either one, points, lines or polygons, also
 // when it is turned off.  What has any part within the distance of the clicked feature's edge is listed and shown in
@@ -5356,7 +5356,7 @@ $('nearSave').onclick = saveNearCsv;
 $('nearCancel').onclick = closeToolWin;
 $('nearClose').onclick = closeToolWin;
 
-// ---- Find > Select by attribute (as DrawMapPC2's MainForm.Select.vb) ----
+// ---- Find > Select by attribute (as DrawMapPC's MainForm.Select.vb) ----
 // Choose a layer and up to three rules (a field, a comparison and a value); what matches is listed and shown in blue, the
 // feature of the row clicked in gold.  Any layer can be searched, also when it is turned off.  The worker finds, sorts and
 // keeps what matches, and draws it into the map image (worker.js, select), so that also a hundred thousand stay quick.
@@ -5651,7 +5651,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=124');
+    const m = await import('./testhooks.js?v=125');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }
@@ -5734,3 +5734,6 @@ function showVersionNotice(date) {
 setTimeout(checkForNewVersion, 5000);
 setInterval(checkForNewVersion, VERSION_CHECK_MS);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForNewVersion(); });
+
+// The data files this browser kept under the address the page had before 2026-12-27 are of no use now.
+if (window.caches) caches.delete('drawmap-web2-data').catch(() => {});

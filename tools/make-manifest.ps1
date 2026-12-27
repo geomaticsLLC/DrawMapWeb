@@ -1,7 +1,7 @@
 # Writes files.json in each folder under data\ (the list of files the page may read there).
 # GitHub Pages cannot list a folder, so the page reads this list instead.
-# The public sample data lives here (data\<name>\); DrawMapPhone2 reads it from this site too,
-# so after a change here also run DrawMapPhone2\tools\make-manifest.ps1.
+# The public sample data lives here (data\<name>\); DrawMapPhone reads it from this site too,
+# so after a change here also run DrawMapPhone\tools\make-manifest.ps1.
 # Shape files and the road network also get their hash (the first 16 characters of the SHA-256), by which js\worker.js and
 # js\routeworker.js know whether the copy kept in the browser is current.
 # Run it after adding, removing or replacing files in data\.

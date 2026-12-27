@@ -87,20 +87,20 @@
 //                          COUNT_GROUP value.  Without either, the layer gets a plain count.
 //   LAYERn_WHATS_HERE      What Find > What's Here lists for this layer: DBF fields, each with a word before it
 //                          if you like, e.g. LinkID:Map-Block-Lot, CALC_ACRES (the area from the shape).
-//                          Default: the layer's MapTip, else a name field.  Polygon and line layers.  As DrawMapPC2.
+//                          Default: the layer's MapTip, else a name field.  Polygon and line layers.  As DrawMapPC.
 //   LAYERn_WHATS_HERE_LABEL  The word that starts its line, e.g. Parcel (default: the Shape file's name).
 //   LAYERn_START_OFF       T: the layer is turned off in the legend until you turn it on (default F).  Your own
-//                          choice in the legend is kept from then on.  As DrawMapPC2.
+//                          choice in the legend is kept from then on.  As DrawMapPC.
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
 //   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
 //                          e.g. 2000 for parcels.  Outside its scales a layer is not drawn, labelled,
-//                          identified or MapTipped, and its legend name is gray.  As DrawMapPC2.
+//                          identified or MapTipped, and its legend name is gray.  As DrawMapPC.
 //   LAYER_ORDER_BOTTOM_TO_TOP  The drawing order as layer numbers, e.g. 10,8,3,7,4,5,2,1,6,9: the first
 //                          is drawn first (at the bottom), the last on top.  The legend lists the
 //                          layers the other way round, the top layer in its first row.  Numbers above
 //                          NUM_LAYERS_TO_DISPLAY are left out; layers not listed are drawn first,
 //                          under the others, highest number first.  Default: the highest-numbered
-//                          layer first, so LAYER1 ends up on top.  As DrawMapPC2.
+//                          layer first, so LAYER1 ends up on top.  As DrawMapPC.
 //   MAP_BACKGROUND_COLOR   Map background color, written the same way.  Default WHITE.
 //   LOWER_LEFT_LAT_LON     One corner of the extract box: Lat,Lon in decimal degrees.
 //   UPPER_RIGHT_LAT_LON    The opposite corner.  If both are left out, the whole Shape files
@@ -553,10 +553,10 @@ function readLayer(n, value, errors) {
     layer.colorByValue = true;
   }
   if (colorFields.length === 1) layer.colorField = colorFields[0];
-  // CALC_ACRES: polygons by the acres calculated from the shape, not a DBF field (as DrawMapPC2).
+  // CALC_ACRES: polygons by the acres calculated from the shape, not a DBF field (as DrawMapPC).
   layer.calcAcres = layer.colorField.toUpperCase() === 'CALC_ACRES';
   if (layer.calcAcres && layer.colorByValue) errors.push(`${key}_COLOR_FIELD=CALC_ACRES needs ${key}_COLOR_RANGES, not COLOR_VALUES.`);
-  // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC2).
+  // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC).
   const sizeText = value(`${key}_COLOR_SIZES_MM`);
   if (sizeText.length > 0) {
     if (layer.colorByValue) readColorSizes(`${key}_COLOR_SIZES_MM`, sizeText, layer.colorRanges, errors);
@@ -816,7 +816,7 @@ export function cssColor(rgb, alpha = 1) {
 }
 
 /** rows ([field, value]) in the order chosen; the first areaRows (Calculated area) stay first.  Numbers go by size and before
- *  text; capitals do not count; a blank value is always last; equal ones keep the file's order.  (As RecordDialog.vb in DrawMapPC2.) */
+ *  text; capitals do not count; a blank value is always last; equal ones keep the file's order.  (As RecordDialog.vb in DrawMapPC.) */
 export function sortRecordRows(rows, areaRows, { column, down }) {
   if (column < 0) return rows;
   const body = rows.slice(areaRows).map((row) => {

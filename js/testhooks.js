@@ -3,9 +3,9 @@
 // data folder and offers window.drawmapTest for automated checks; every check reports counts
 // and timings only, never the contents of the files.
 
-import { HttpFolder, folderFromFileList } from './sources.js?v=124';
-import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=124';
-import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=124';
+import { HttpFolder, folderFromFileList } from './sources.js?v=125';
+import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=125';
+import { utmToLatLon, latLonToUtm, geodeticDistance } from './geo.js?v=125';
 
 export function install(app) {
   const t = {
@@ -19,7 +19,7 @@ export function install(app) {
       const expected = Math.log2(156543.03392 * Math.cos(s.centerLat * Math.PI / 180) / mpp);
       return { linkZoom: Number(s.googleUrl.replace(/.*,([\d.]+)z$/, '$1')), exactZoom: Math.round(expected * 100) / 100, metersPerCssPixel: Math.round(mpp * 100) / 100 };
     },
-    /** Select by attribute: the Cross= lines of DrawMapPC2's /selecttest (counts only), and the milliseconds each layer took. */
+    /** Select by attribute: the Cross= lines of DrawMapPC's /selecttest (counts only), and the milliseconds each layer took. */
     async selectCross(fields = 5) {
       const lines = [], ms = [];
       for (let k = 0; k < app.getState().cfg.layers.length; k++) {

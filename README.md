@@ -17,7 +17,7 @@ the same tools as the Windows DrawMap:
   (holes left out), not read from the .DBF file
 - MapTips: rest the mouse on a road or point, or inside an area such as a flood zone, of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
-  **Tools ▾ → Show ▸ → MapTips ▸**, turns them off or on for each layer (see
+  **Tools ▾ → Settings… ▸ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
 - What's Here (**Tools ▾ → Show ▸ → What's Here**): click a spot on the map and a small window lists what is there: the
   latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
@@ -86,7 +86,7 @@ the same tools as the Windows DrawMap:
   (on the ellipsoid, using an equal-area projection)
 - Locator map: a small map of the whole area above the scale box, with a red box around the part on the screen.
   Click there, or drag the red box, to move the map; the arrow beside its title hides or shows it, and
-  dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Locator map** hides or shows it.
+  dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Settings… ▸ → Locator map** hides or shows it.
 - Crashes by year (**Tools ▾ → Show ▸ → Crashes by year**): move a slider, or press **Play**, to show the crashes of one year at a
   time, with counts by injury for the view on the screen; a check box for each injury shows or hides it, and days of the week
   and a range of hours can be chosen (see below)
@@ -150,21 +150,23 @@ the same tools as the Windows DrawMap:
   (Full Extent shows the whole map)
 
 The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
-**Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
+**Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
 
-1. Shortcuts…
-2. Show ▸, ID, Measure ▸
-3. Find ▸, Route ▸
-4. Bookmarks…, Markups…, Save or Print Map…, Share this view…
+1. Shortcuts…, Settings… ▸
+2. ID, Measure ▸
+3. Find ▸, Show ▸, Route ▸
+4. Bookmarks…, Markups…
+5. Save or Print Map…, Share this view…
+
+**Settings… ▸** (Windows and web) has Locator map, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`) and Legend ▸.
 
 **Measure ▸** holds Distance and Area by polygon.
 
 **Find ▸** has Within a distance and Select by attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
-**Show ▸** has four groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
+**Show ▸** has three groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box, with Crashes by year when a layer
-has `LAYERn_YEAR_FIELD`. A fourth group has Locator map, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`) and Legend ▸ (Windows and
-web).
+has `LAYERn_YEAR_FIELD`.
 
 **Legend ▸** opens a window with a check box for every layer, by its number and name, and **All On**, **All Off** and **Close**. It stays
 open while you check and uncheck layers. Unchecking a layer takes it out of the legend and off the map at once; checking it puts it back
@@ -551,7 +553,7 @@ The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
   as big.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
-- **Tools ▾ → Show ▸ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+- **Tools ▾ → Settings… ▸ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
   **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
 - The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
   (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local

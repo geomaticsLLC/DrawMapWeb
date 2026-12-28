@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=135';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=135';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=135';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=135';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=135';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=136';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=136';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=136';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=136';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=136';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:09.1';
+const PUBLISHED = '20261228:10';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -58,7 +58,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=135', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=136', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -323,8 +323,8 @@ async function loadLayers(c) {
   loadLayerVisibility();
   if (link) showShareLayers(link);
   setupLookup();
-  setupMapTips();                   // MapTips: the switches and Show > MapTips.
-  setupLegendList();                // Show > Legend: the layers in the legend.
+  setupMapTips();                   // MapTips: the switches and Settings > MapTips.
+  setupLegendList();                // Settings > Legend: the layers in the legend.
   setupYears();                     // Show > ... by year.
   showFullExtent();
   if (!link || !showShareView(link)) restoreLastView();
@@ -1525,7 +1525,7 @@ async function countYears() {
   $('yearInfo').textContent = `${r.shown === r.total ? '' : n(r.shown) + ' of '}${n(r.total)} in this view  (whole map: ${n(r.whole)})`;
   for (const q of y.types) q.t.textContent = `${q.label}: ${n(r.counts[q.c])}`;
   const lc = cfg.layers[y.k], h0 = +$('yearFrom').value, h1 = +$('yearTo').value, first = y.days.findIndex((b) => b.checked);
-  $('yearNote').textContent = legendLeftOut.has(y.k) ? 'Its layer is off: check it in Show > Legend to see them.'
+  $('yearNote').textContent = legendLeftOut.has(y.k) ? 'Its layer is off: check it in Settings > Legend to see them.'
     : !isLayerVisible(y.k) ? 'Its layer is off: check it in the legend to see them.'
     : lc.maxScale > 0 && currentFeetPerInch() > lc.maxScale ? `Zoom in to 1" = ${n(lc.maxScale)} ft or closer to see them on the map.`
       : y.types.length && y.types.every((q) => !q.b.checked) ? 'No type is checked: check All, or the types to show.'
@@ -1804,7 +1804,7 @@ function drawLegend(R) {
   ctx.textBaseline = 'middle';
   const textH = 15 * dpr * LEGEND_FONT_SCALE;
   const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
-    if ((composing && !composing.drawn[k]) || legendLeftOut.has(k)) return [];      // legendLeftOut: unchecked in Show > Legend.
+    if ((composing && !composing.drawn[k]) || legendLeftOut.has(k)) return [];      // legendLeftOut: unchecked in Settings > Legend.
     const lc = cfg.layers[k];
     const size = legendDotPixels(k);
     const byYear = years && years.ready && years.k === k ? years : null;      // Show > ... by year: the year beside the name.
@@ -2369,7 +2369,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=135', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=136', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3071,7 +3071,7 @@ function uprightAt(x, y, draw) {
   ctx.restore();
 }
 
-// ---- Show > Locator map ("overview" in this code; as DrawMapPC's MainForm.Overview.vb) ----
+// ---- Settings > Locator map ("overview" in this code; as DrawMapPC's MainForm.Overview.vb) ----
 // The whole map in a small box, north up, with a red box around the part on the screen.  A click there, or dragging the red
 // box, moves the map at the same scale.  The gray bar moves the overview itself; double-click puts it back above the scale box.
 // Its place is kept as the distance from the lower right corner, so it follows the size of the window.
@@ -3529,7 +3529,7 @@ document.addEventListener('keydown', (e) => {
   else if (found) clearFound();
   else if (goTo) { goTo = null; invalidate(); }          // Lat, Lon dot.
   else if (years) closeYears();                          // Show > ... by year: all years again.
-  else if (!$('legendPanel').hidden) closeLegendList();  // Show > Legend: only its panel; the layers stay as they are.
+  else if (!$('legendPanel').hidden) closeLegendList();  // Settings > Legend: only its panel; the layers stay as they are.
   else return;
   e.preventDefault();
 });
@@ -3758,7 +3758,7 @@ function loadLayerVisibility() {
   legendLeftOut = new Set(cfg.layers.map((_, k) => k).filter((k) => saved[inLegendKey(cfg.layers[k])] === false));
 }
 
-/** The name of a layer's Show > Legend setting beside its on/off. */
+/** The name of a layer's Settings > Legend setting beside its on/off. */
 function inLegendKey(lc) {
   return layerKey(lc) + ' in legend';
 }
@@ -3775,7 +3775,7 @@ function saveLayerVisibility() {
 }
 
 function isLayerVisible(k) {
-  return !legendLeftOut.has(k) && (k >= layerVisible.length || layerVisible[k]);       // legendLeftOut: Show > Legend.
+  return !legendLeftOut.has(k) && (k >= layerVisible.length || layerVisible[k]);       // legendLeftOut: Settings > Legend.
 }
 
 /** Ground feet shown by one inch of screen at the current scale (as feetPerInch in worker.js). */
@@ -3910,7 +3910,7 @@ function resetLayerOrder() {
 function drawLegendDropLine(x0, boxW) {
   if (!legendDrag || !legendDrag.active || !legendRows[legendDrag.k]) return;
   const order = legendOrder();
-  const at = legendRows[order[legendDrag.slot]];             // None: below the last row (Show > Legend may have left out some).
+  const at = legendRows[order[legendDrag.slot]];             // None: below the last row (Settings > Legend may have left out some).
   const y = at ? at.y : Math.max(...legendRows.filter(Boolean).map((q) => q.y + q.h));
   const r = legendRows[legendDrag.k];
   ctx.fillStyle = 'rgba(0,0,0,0.24)';
@@ -3949,7 +3949,7 @@ function drawCheckBox(x, y, size, checked) {
 // leaves the map; near another feature it shows that one.  Only the record under the mouse is read
 // from the .DBF (see mapTip in worker.js).  As MainForm.MapTips.vb in DrawMapPC.
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
-// with Show > MapTips (one entry per layer, All On, All Off); the switches are kept in this
+// with Settings > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
 const MAPTIP_FONT_SCALE = 0.72;   // The MapTip text is smaller than the rest, with little room above and below: a box about 2/3 as high (as in Windows).
 const MAPTIP_FEET = 10;
@@ -3991,7 +3991,7 @@ function saveMapTipSwitches() {
   }
 }
 
-/** After loading: the switches, and Show > MapTips (left out when no layer has MAPTIP). */
+/** After loading: the switches, and Settings > MapTips (left out when no layer has MAPTIP). */
 function setupMapTips() {
   hideMapTip();
   mapTipError = false;
@@ -4019,7 +4019,7 @@ function setupMapTips() {
   updateMapTipItems();
 }
 
-// ---- Show > Legend (as DrawMapPC's MainForm.LegendList.vb) ----
+// ---- Settings > Legend (as DrawMapPC's MainForm.LegendList.vb) ----
 // A panel with one check box per layer, All On, All Off and Close; it stays open while layers are checked and unchecked.  An
 // unchecked layer is taken out of the legend and off the map at once; checked again it is back at its place in the legend, shown or
 // not as its own check box in the legend says.  The choice is kept in this browser beside the layers' on/off (saveLayerVisibility).
@@ -5054,8 +5054,8 @@ function closeToolsMenu() {
   for (const w of ui.toolsMenu.querySelectorAll('.subWrap.open')) w.classList.remove('open');
   ui.tools.setAttribute('aria-expanded', 'false');
 }
-// Measure, Find, Show and Route open their list to the right, and so do Google and MapTips inside Show:
-// when the mouse is over them, or a click or tap.  The lists it is inside stay open.
+// Measure, Find, Show and Route open their list to the right, and so do Settings, Google inside Show and MapTips inside Settings:
+// when the mouse is over them, or a click or tap (byClick, MapTips: only a click or tap).  The lists it is inside stay open.
 for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
   const openThis = () => {
     for (const o of ui.toolsMenu.querySelectorAll('.subWrap.open')) if (o !== w && !o.contains(w)) o.classList.remove('open');
@@ -5073,7 +5073,7 @@ for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
       if (r.height > innerHeight - 8 && !list.querySelector('.subWrap')) { list.style.maxHeight = `${innerHeight - 8}px`; list.style.overflowY = 'auto'; }
     }
   };
-  w.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openThis(); });
+  if (!w.classList.contains('byClick')) w.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openThis(); });
   w.querySelector('.subHead').addEventListener('click', openThis);
 }
 // The mouse over a plain item closes the lists open beside it: ID, Bookmarks and
@@ -5757,7 +5757,7 @@ function fillNearLists() {
 
 function nearClickText() {
   return `${isPolygonLayer(nearSource) ? 'Click inside a feature of' : 'Click on a feature of'} ${nearName(nearSource)} on the map.` +
-    (isLayerDrawn(nearSource) ? '' : isLayerVisible(nearSource) ? '  (It is not drawn at this scale: zoom in to see it.)' : legendLeftOut.has(nearSource) ? '  (It is turned off: check it in Show > Legend to see it.)' : '  (It is turned off: turn it on in the legend to see it.)');
+    (isLayerDrawn(nearSource) ? '' : isLayerVisible(nearSource) ? '  (It is not drawn at this scale: zoom in to see it.)' : legendLeftOut.has(nearSource) ? '  (It is turned off: check it in Settings > Legend to see it.)' : '  (It is turned off: turn it on in the legend to see it.)');
 }
 
 /** Empty the list and the map's marks (the layers changed); a search still running is dropped. */
@@ -6307,7 +6307,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=135');
+    const m = await import('./testhooks.js?v=136');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

@@ -87,6 +87,8 @@ the same tools as the Windows DrawMap:
 - Overview map: a small map of the whole area above the scale box, with a red box around the part on the screen.
   Click there, or drag the red box, to move the map; the arrow beside its title hides or shows it, and
   dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Overview map** hides or shows it.
+- Crashes by year (**Tools ▾ → Show ▸ → Crashes by year**): move a slider, or press **Play**, to show the crashes of one year at a
+  time, with counts by injury for the view on the screen; a check box for each injury shows or hides it (see below)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
   of number fields by a field if the configuration names them (for example parcels by zone with
   total acres; see below)
@@ -233,13 +235,13 @@ those. The sea level scenarios are plain water heights on land surveys from 2006
 river flooding, and no single hurricane floods the whole area shown. The shapes were simplified for this map (lines moved up to about 10 feet
 for sea level and 25 feet for surge, and areas under about 0.1 and 0.2 acre left out), so a blank place does not mean no risk.
 
-The crash layer (LAYER4, Maine_Crashes) has a dot for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
+The crash layer (LAYER4, Maine_Crashes) has an X for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
 by the worst injury, and drawn at 5,000 feet to the inch or closer. Of several crashes at one spot the worst is on top, and ID and
 the MapTip show that one with the number of crashes there. Source: MaineDOT Crash Locations - 5 Years. The daily traffic layer
 (LAYER6, Maine_Daily_Traffic) colors the public roads by the average number of vehicles a day over the year (factored AADT).
 Source: MaineDOT Public Roads; lines simplified by up to 1 meter. Both were downloaded on December 25, 2026, and start turned off.
 
-A crash's position comes from the road and mileage in its record, so a dot can be a little off. More crashes on a road does not by
+A crash's position comes from the road and mileage in its record, so an X can be a little off. More crashes on a road does not by
 itself mean it is more dangerous: busy roads have more. The traffic numbers are yearly averages, and many may be estimates rather than
 counts. MaineDOT disclaims responsibility for damages from use of the data.
 
@@ -569,6 +571,36 @@ greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
 `LAYERn_START_OFF=T` (Windows and web; not the phone version) leaves a layer turned off in the legend until you turn it on. Your own
 choice in the legend is kept from then on. The default is `F`.
+
+### One year at a time (YEAR_FIELD)
+
+**Tools ▾ → Show ▸ → Crashes by year** (Windows and web; not the phone version) shows one year of a point layer at a time:
+
+```
+LAYER4_YEAR_FIELD=DATE
+LAYER4_YEAR_LABEL=Crashes
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_YEAR_FIELD` | The DBF field with the date or year of each point, such as `2023-05-14`, `20230514`, `5/14/2023` or `2023`. The first layer that has it gets the menu entry. |
+| `LAYERn_YEAR_LABEL` | The word in the menu entry: `Crashes` gives Crashes by year. Without it the Shape file's name is used. |
+
+- Drag the slider, or use **<** and **>**, to show all years or one of them. **Play** steps through the years, two seconds each,
+  until **Pause**. The layer is turned on if it was off.
+- The panel gives the number of points in the view on the screen, and of each value or range of `COLOR_FIELD`. Uncheck one to
+  hide it; **All** checks or unchecks them all.
+- ID, MapTips, Counts within a box and the page of Save or Print Map leave out what is not shown. Within a distance and Select by
+  attribute still search every year. **Cancel** or Esc shows everything again.
+- While the panel is open the symbols on the map are as large as in the legend (`LEGEND_SIZE_MM`, below).
+- The Windows version writes the years to a small file, `<shape name>.years`, beside the Shape file the first time Crashes by year
+  is opened there. Copy it to the web data folder with the Shape files; without it the whole .DBF file is downloaded instead.
+
+### Symbols of a point layer
+
+`LAYERn_SYMBOL_TYPE` can be `DOT`, `SQUARE`, `TRIANGLE`, `DIAMOND`, `CROSS`, `STAR` or `X` (`X` in the Windows and web versions).
+`LAYERn_LEGEND_SIZE_MM` gives the symbol its own size in the legend, in millimeters; without it the legend uses the size on the map,
+`LAYERn_SYMBOL_SIZE_MM`.
 
 ### What's Here (WHATS_HERE)
 

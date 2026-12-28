@@ -110,7 +110,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  12398
+        "size":  12485
     },
     {
         "name":  "General_Zones.dbf",
@@ -207,6 +207,11 @@
         "name":  "Maine_Crashes.shx",
         "kind":  "file",
         "size":  1345516
+    },
+    {
+        "name":  "Maine_Crashes.years",
+        "kind":  "file",
+        "size":  336420
     },
     {
         "name":  "Maine_Daily_Traffic.colors",

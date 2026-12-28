@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=131';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=131';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=131';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=131';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=131';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=132';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=132';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=132';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=132';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=132';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:07.1';
+const PUBLISHED = '20261228:08';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -52,11 +52,12 @@ const ui = {
   count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), whatsHere: $('btnWhatsHere'), near: $('btnNear'), select: $('btnSelect'), google: $('btnGoogle'), streetView: $('btnStreetView'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewFold: $('overviewFold'), overviewMap: $('overviewMap'),
+  years: $('btnYears'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=131', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=132', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -322,6 +323,7 @@ async function loadLayers(c) {
   if (link) showShareLayers(link);
   setupLookup();
   setupMapTips();                   // MapTips: the switches and Tools > MapTips.
+  setupYears();                     // Show > ... by year.
   showFullExtent();
   if (!link || !showShareView(link)) restoreLastView();
   loadLabels();
@@ -378,6 +380,7 @@ function resetMap() {
   if (elevMode) setElevMode(false);
   if (whatsMode) setWhatsMode(false);
   clearDriveArea();
+  closeYears();
   goTo = null;                         // Lat, Lon dot.
   routeReady = false;
   routeLoadId++;
@@ -476,7 +479,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.years, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.near.disabled = ui.select.disabled = !loaded;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
@@ -530,12 +533,13 @@ function currentView(margin, shift) {
     width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((v, k) => (v ? (uncolored.has(k) ? 2 : 1) : 0)).join(''), labels: labelsVersion,
     select: selectFound ? selectFound.version : 0,      // Select by attribute: the marks are part of the map image.
     rot: rotation,                       // Street labels are kept upright on the turned map.
+    years: years && years.ready && isLayerDrawn(years.k) ? years.version : 0,      // Show > ... by year: the year and the types shown (no new drawing while its layer is not on the map).
   };
 }
 
 function sameView(a, b) {
   return a && b && a.ox === b.ox && a.oy === b.oy && a.kx === b.kx && a.ky === b.ky &&
-    a.width === b.width && a.height === b.height && a.dpr === b.dpr && a.vis === b.vis && a.labels === b.labels && a.select === b.select && a.rot === b.rot;
+    a.width === b.width && a.height === b.height && a.dpr === b.dpr && a.vis === b.vis && a.labels === b.labels && a.select === b.select && a.rot === b.rot && a.years === b.years;
 }
 
 function targetView() {
@@ -557,7 +561,15 @@ function screenToLatLon(p) {
 function dotPixels(k) {
   const lc = cfg.layers[k];
   const isLine = data ? data.layers[k].isLine : lc.symbolType === 'LINE';
+  if (years && years.ready && years.k === k) return legendDotPixels(k);      // Show > ... by year: as large on the map as in the legend.
   return Math.max(isLine ? 1 : 2, lc.symbolSizeMm * 96 * dpr / 25.4);
+}
+
+/** The symbol size in the legend: a point layer may have its own (LAYERn_LEGEND_SIZE_MM). */
+function legendDotPixels(k) {
+  const lc = cfg.layers[k];
+  const isLine = data ? data.layers[k].isLine : lc.symbolType === 'LINE';
+  return Math.max(isLine ? 1 : 2, (!isLine && lc.legendSizeMm > 0 ? lc.legendSizeMm : lc.symbolSizeMm) * 96 * dpr / 25.4);
 }
 
 /** Width in pixels of a LAYERn_HIGHLIGHT band (HIGHLIGHT_SIZE_MM; 0 = no highlight). */
@@ -647,6 +659,7 @@ function paint() {
   drawNorthArrow(R);
   placeOverview();
   drawMapTip();               // MapTips: on top of everything, upright.
+  countYears();               // Show > ... by year: the counts for the view.
 }
 
 /** What the tools put on the map: drawn on the screen and on the page of Save or Print Map. */
@@ -726,7 +739,8 @@ function drawMapImage() {
   }
 }
 
-function drawSymbol(c, shape, x, y, size) {
+/** turn: degrees the drawing is turned; an X is drawn turned back, so it stays an X on the screen. */
+function drawSymbol(c, shape, x, y, size, turn = 0) {
   const h = size / 2;
   c.beginPath();
   switch (shape) {
@@ -736,6 +750,12 @@ function drawSymbol(c, shape, x, y, size) {
     case 'CROSS':
       c.lineWidth = Math.max(2, size / 5);
       c.moveTo(x - h, y); c.lineTo(x + h, y); c.moveTo(x, y - h); c.lineTo(x, y + h); c.stroke(); return;
+    case 'X': {
+      c.lineWidth = Math.max(2, size / 5);
+      const r = (h - c.lineWidth * 0.35) * Math.SQRT2;                  // The ends stay inside the symbol's square.
+      const a = (45 - turn) * Math.PI / 180, dx = r * Math.cos(a), dy = r * Math.sin(a);
+      c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); c.moveTo(x + dy, y - dx); c.lineTo(x - dy, y + dx); c.stroke(); return;
+    }
     case 'STAR':                           // Five points, one straight up; the inner corners are at 0.4 of the radius.
       for (let i = 0; i < 10; i++) {
         const r = i % 2 ? h * 0.4 : h, a = (i * 36 - 90) * Math.PI / 180;
@@ -773,7 +793,7 @@ function drawHighlight() {
     s.y += dragOffset.y;
     ctx.fillStyle = 'rgb(255,255,0)';
     ctx.strokeStyle = 'rgb(255,255,0)';
-    drawSymbol(ctx, data.layers[highlight.layerIndex].symbolType, s.x, s.y, size);
+    drawSymbol(ctx, data.layers[highlight.layerIndex].symbolType, s.x, s.y, size, rotation);
     const ring = size * 0.75 + 2;
     ctx.strokeStyle = 'rgb(105,105,105)';
     ctx.lineWidth = 1;
@@ -811,7 +831,7 @@ function drawFound() {
       const x = v.ox + f.lon * v.kx, y = v.oy - f.lat * v.ky;
       ctx.fillStyle = 'rgb(255,255,0)';
       ctx.strokeStyle = 'rgb(255,255,0)';
-      drawSymbol(ctx, data.layers[found.layerIndex].symbolType, x, y, size);
+      drawSymbol(ctx, data.layers[found.layerIndex].symbolType, x, y, size, rotation);
       const ring = size * 0.75 + 2;
       ctx.strokeStyle = 'rgb(105,105,105)';
       ctx.lineWidth = 1;
@@ -1272,6 +1292,180 @@ async function countInBox(box) {
   setStatus('Counts within a box: see the Counts within a box window.');
 }
 
+// ---- Show > Crashes by year (as DrawMapPC's MainForm.Years.vb) ----
+// For a point layer with LAYERn_YEAR_FIELD (LAYERn_YEAR_LABEL is the word in the menu entry): a panel with a slider that shows
+// one year at a time, or all; Play steps through them.  It gives the number of points in the view on the screen, and of each
+// type (COLOR_FIELD) with a check box: unchecked types are not drawn.  ID, MapTips and Counts within a box skip the points left
+// out.  Other tools can be used meanwhile.  Cancel or Esc shows everything again.
+let years = null;                       // The open panel: {k, ready, list, totals, year, off, types, version, timer, counted, busy}, or null.
+let yearsVersion = 0;
+const YEARS_PLAY_MS = 2000;
+
+function yearsLayer() { return cfg ? cfg.layers.findIndex((lc) => lc.yearField) : -1; }
+
+function yearsTitle(k) { return `${cfg.layers[k].yearLabel || shapeTitle(k)} by year`; }
+
+/** The menu entry: there when a layer has LAYERn_YEAR_FIELD. */
+function setupYears() {
+  const k = yearsLayer();
+  ui.years.hidden = k < 0 || data.layers[k].isLine;
+  if (!ui.years.hidden) ui.years.textContent = yearsTitle(k);
+}
+
+async function openYears() {
+  const k = yearsLayer(), lc = cfg.layers[k], panel = $('yearPanel'), slider = $('yearSlider');
+  const y = years = { k, ready: false, list: [], totals: [], year: 0, off: null, types: [], version: 0, timer: 0, counted: '', busy: false };
+  ui.years.setAttribute('aria-pressed', 'true');
+  $('yearHead').textContent = yearsTitle(k);
+  $('yearTitle').textContent = 'All years';
+  $('yearInfo').textContent = 'Reading the years...';
+  $('yearNote').textContent = '';
+  $('yearNames').replaceChildren();
+  $('yearTypes').replaceChildren();
+  slider.max = 1;
+  slider.value = 0;
+  for (const b of [slider, $('yearBack'), $('yearNext'), $('yearPlay')]) b.disabled = true;
+  panel.hidden = false;
+  if (!panelPos.yearPanel) {                       // The first time: the upper left of the map.
+    const m = $('mapArea').getBoundingClientRect();
+    panelPos.yearPanel = { x: m.left + 8, y: m.top + 8 };
+  }
+  placePanel(panel);
+  if (!isLayerVisible(k)) toggleLayer(k);
+  let res;
+  try {
+    res = await request('yearOpen', { layerIndex: k, field: lc.yearField, file: lc.files.years });
+  } catch (err) {
+    if (years === y) $('yearInfo').textContent = 'The years could not be read: ' + err.message;
+    return;
+  }
+  if (years !== y) return;                          // Closed meanwhile.
+  if (!res.list.length) { $('yearInfo').textContent = `No year was found in the field ${lc.yearField}.`; return; }
+  y.list = res.list;
+  y.totals = res.totals;
+  slider.max = y.list.length;
+  // All and the years, each under its stop (some are left out when they would touch).
+  const every = Math.max(1, Math.ceil(y.list.length / 7));
+  $('yearNames').replaceChildren(...['All', ...y.list].flatMap((t, i) => {
+    if (i > 0 && (y.list.length - i) % every) return [];
+    const s = document.createElement('span');
+    s.textContent = t;
+    s.style.left = `calc(8px + (100% - 16px) * ${i / y.list.length})`;
+    return [s];
+  }));
+  makeYearTypes(y);
+  for (const b of [slider, $('yearBack'), $('yearNext'), $('yearPlay')]) b.disabled = false;
+  y.ready = true;
+  y.version = ++yearsVersion;
+  placePanel(panel);
+  invalidate();
+}
+
+/** The check boxes: All, then each type, the one drawn on top first. */
+function makeYearTypes(y) {
+  const lc = cfg.layers[y.k], has = data.layers[y.k].classCounts;
+  const types = lc.colorField ? lc.colorRanges.map((g, i) => ({ c: i + 1, label: g.label })).reverse() : [];
+  if (types.length && has && has[0] > 0) types.push({ c: 0, label: lc.otherLabel || 'Other' });
+  const box = $('yearTypes');
+  const line = (label, cls) => {
+    const l = document.createElement('label'), b = document.createElement('input'), t = document.createElement('span');
+    b.type = 'checkbox';
+    b.checked = true;
+    t.textContent = label;
+    l.className = cls;
+    l.append(b, t);
+    box.append(l);
+    return { b, t };
+  };
+  if (!types.length) return;
+  const all = line('All', 'yearAll').b;
+  y.types = types.map((q) => ({ ...q, ...line(q.label, '') }));
+  const changed = () => {
+    const off = y.types.filter((q) => !q.b.checked).length;
+    all.checked = off === 0;
+    all.indeterminate = off > 0 && off < y.types.length;
+    y.off = null;
+    if (off) {
+      y.off = new Array(256).fill(false);
+      for (const q of y.types) y.off[q.c] = !q.b.checked;
+    }
+    showYears();
+  };
+  all.onchange = () => { for (const q of y.types) q.b.checked = all.checked; changed(); };
+  for (const q of y.types) q.b.onchange = changed;
+}
+
+/** Draw the year of the slider and the checked types. */
+function showYears() {
+  const y = years;
+  if (!y || !y.ready) return;
+  const i = +$('yearSlider').value;
+  y.year = i === 0 ? 0 : y.list[i - 1];
+  $('yearTitle').textContent = i === 0 ? 'All years' : y.year;
+  $('yearSlider').setAttribute('aria-valuetext', $('yearTitle').textContent);
+  y.version = ++yearsVersion;
+  request('yearShow', { layerIndex: y.k, year: y.year, off: y.off }).catch(() => {});      // The worker does it before the drawing asked for next.
+  if (highlight && highlight.layerIndex === y.k) highlight = null;          // ID's crash may be left out now.
+  hideMapTip();
+  countYears();                                     // Asked for before the drawing, so the numbers come at once.
+  invalidate();
+}
+
+function setYear(i) {
+  $('yearSlider').value = i;
+  showYears();
+}
+
+function playYears(on) {
+  const y = years;
+  if (!y) return;
+  clearInterval(y.timer);
+  y.timer = on ? setInterval(stepYears, YEARS_PLAY_MS) : 0;
+  $('yearPlay').textContent = on ? 'Pause' : 'Play';
+}
+
+/** Play: the next year; after the last one the first again. */
+function stepYears() {
+  if (!years || !years.ready) return;
+  const i = +$('yearSlider').value;
+  setYear(i >= years.list.length ? 1 : i + 1);
+}
+
+function closeYears() {
+  const y = years;
+  if (!y) return;
+  playYears(false);
+  years = null;
+  $('yearPanel').hidden = true;
+  ui.years.setAttribute('aria-pressed', 'false');
+  if (y.ready) request('yearShow', { layerIndex: y.k, year: 0, off: null }).catch(() => {});
+  hideMapTip();
+  invalidate();
+}
+
+/** The counts for the view on the screen: called at each paint, and done again only when the view, the year or the types have changed. */
+async function countYears() {
+  const y = years;
+  if (!y || !y.ready || y.busy || dragging || rotating || mapScale <= 0) return;
+  const view = currentView(0, { x: 0, y: 0 }), version = y.version, key = JSON.stringify([view, W, H, version]);
+  if (key === y.counted) return;
+  y.busy = true;
+  y.counted = key;
+  let r = null;
+  try { r = await request('yearCount', { layerIndex: y.k, view, W, H, rot: rotation }); } catch { /* The layer could not be read: its own message says so. */ }
+  y.busy = false;
+  if (years !== y || !r) return;
+  if (y.version !== version) { countYears(); return; }             // Another year or type meanwhile.
+  const n = (v) => v.toLocaleString();
+  $('yearInfo').textContent = `${r.shown === r.total ? '' : n(r.shown) + ' of '}${n(r.total)} in this view  (whole map: ${n(y.totals[+$('yearSlider').value])})`;
+  for (const q of y.types) q.t.textContent = `${q.label}: ${n(r.counts[q.c])}`;
+  const lc = cfg.layers[y.k];
+  $('yearNote').textContent = !isLayerVisible(y.k) ? 'Its layer is off: check it in the legend to see them.'
+    : lc.maxScale > 0 && currentFeetPerInch() > lc.maxScale ? `Zoom in to 1" = ${n(lc.maxScale)} ft or closer to see them on the map.`
+      : y.types.length && y.types.every((q) => !q.b.checked) ? 'No type is checked: check All, or the types to show.' : '';
+  invalidate();                                      // The view may have changed while they were counted.
+}
+
 /** The Shape file's name without its folder and extension, for the Counts within a box list. */
 function shapeTitle(k) {
   const p = cfg.layers[k].shapePath || '';
@@ -1543,10 +1737,11 @@ function drawLegend(R) {
   const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
     if (composing && !composing.drawn[k]) return [];
     const lc = cfg.layers[k];
-    const size = dotPixels(k);
+    const size = legendDotPixels(k);
+    const byYear = years && years.ready && years.k === k ? years : null;      // Show > ... by year: the year beside the name.
     const row = {
       k, first: true, hasSymbol: true,
-      label: lc.shapePath.split(/[\\/]/).pop().replace(/\.shp$/i, ''),
+      label: lc.shapePath.split(/[\\/]/).pop().replace(/\.shp$/i, '') + (byYear && byYear.year ? ` ${byYear.year}` : ''),
       size, color: cssColor(uncolored.has(k) && !isPolygonLayer(k) ? PLAIN_LINE : lc.color), isLine: data.layers[k].isLine,
       polygon: /^POLYGON/.test(data.layers[k].shapeType), symbol: data.layers[k].symbolType,
       fill: lc.fill && !uncolored.has(k) ? cssColor(lc.fill, lc.fillOpacity) : null,
@@ -1557,11 +1752,13 @@ function drawLegend(R) {
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
     list[0].canFold = !composing;                  // The arrow beside its name folds the list; the layer stays on the map.
     if (!composing && isLegendLayerFolded(k)) return list;
-    for (const g of lc.colorRanges) {
-      list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: uncolored.has(k) ? null : cssColor(g.color, lc.fillOpacity) } : { color: uncolored.has(k) ? row.color : cssColor(g.color) }),
+    const isOff = (c) => !!(byYear && byYear.off && byYear.off[c]);           // An unchecked type: gray, and not on a page.
+    for (const [i, g] of lc.colorRanges.entries()) {
+      if (composing && isOff(i + 1)) continue;
+      list.push({ ...row, first: false, off: isOff(i + 1), label: g.label, ...(row.polygon ? { fill: uncolored.has(k) ? null : cssColor(g.color, lc.fillOpacity) } : { color: uncolored.has(k) ? row.color : cssColor(g.color) }),
         ...(g.sizeMm > 0 && !uncolored.has(k) ? { lineW: Math.max(1, g.sizeMm * 96 * dpr / 25.4) } : {}) });
     }
-    if (data.layers[k].classCounts[0] > 0) list.push({ ...row, first: false, label: lc.otherLabel || 'other' });
+    if (data.layers[k].classCounts[0] > 0 && !(composing && isOff(0))) list.push({ ...row, first: false, off: isOff(0), label: lc.otherLabel || 'other' });
     for (const g of lc.highlight || []) {            // LAYERn_HIGHLIGHT: a band under a line.
       const bandW = highlightPixels(lc);
       list.push({ ...row, first: false, label: g.label, band: cssColor(g.color, lc.highlightOpacity), bandW, h: Math.max(row.h, bandW + 2 * dpr) });
@@ -1655,7 +1852,7 @@ function drawLegend(R) {
     } else {
       drawSymbol(ctx, r.symbol, cx, cy, Math.min(r.size, 3 * textH));
     }
-    ctx.fillStyle = composing || (visible && isLayerInScale(r.k)) ? '#000' : '#808080';   // Gray: off, or outside its scales.
+    ctx.fillStyle = composing || (visible && !r.off && isLayerInScale(r.k)) ? '#000' : '#808080';   // Gray: off, or outside its scales.
     ctx.fillText(r.label, x0 + sx + sampleW + gap, cy);
     y += r.h;
   });
@@ -2102,7 +2299,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=131', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=132', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3261,6 +3458,7 @@ document.addEventListener('keydown', (e) => {
   else if (driveInfo) escapeDrive();
   else if (found) clearFound();
   else if (goTo) { goTo = null; invalidate(); }          // Lat, Lon dot.
+  else if (years) closeYears();                          // Show > ... by year: all years again.
   else return;
   e.preventDefault();
 });
@@ -3379,6 +3577,12 @@ ui.id.onclick = () => { closeToolsMenu(); if (data && !idBusy) setIdMode(!idMode
 ui.measure.onclick = () => toggleMeasure(false);
 ui.area.onclick = () => toggleMeasure(true);
 ui.count.onclick = () => { closeToolsMenu(); if (data) setCountMode(!countMode); };
+ui.years.onclick = () => { closeToolsMenu(); if (years) closeYears(); else if (data) openYears(); };
+$('yearSlider').oninput = () => { playYears(false); showYears(); };
+$('yearBack').onclick = () => { playYears(false); setYear(Math.max(0, +$('yearSlider').value - 1)); };
+$('yearNext').onclick = () => { playYears(false); setYear(+$('yearSlider').value + 1); };      // The slider stops at the last year.
+$('yearPlay').onclick = () => { const on = !years.timer; playYears(on); if (on) stepYears(); };
+$('yearCancel').onclick = $('yearClose').onclick = () => { closeYears(); canvas.focus(); };
 ui.latLon.onclick = askLatLon;
 ui.copyLatLon.onclick = chooseCoordinates;
 ui.route.onclick = () => chooseRoute(false);
@@ -5962,7 +6166,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=131');
+    const m = await import('./testhooks.js?v=132');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

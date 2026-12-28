@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=131';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=131';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=131';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=132';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=132';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=132';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -43,6 +43,9 @@ self.onmessage = async (e) => {
     else if (m.type === 'record') await record(m);
     else if (m.type === 'mapTip') await mapTip(m);
     else if (m.type === 'countBox') await countBox(m);
+    else if (m.type === 'yearOpen') await yearOpen(m);
+    else if (m.type === 'yearShow') yearShow(m);
+    else if (m.type === 'yearCount') yearCount(m);
     else if (m.type === 'profile') profile(m);
     else if (m.type === 'pointHeight') pointHeight(m);
     else if (m.type === 'lookupBuild') await lookupBuild(m);
@@ -255,7 +258,7 @@ async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
   const run = async () => {
     let helper = null;
     const read = (k) => (progress) => new Promise((resolve, reject) => {
-      if (!helper) { helper = new Worker(new URL('./worker.js?v=131', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=132', import.meta.url), { type: 'module' }); helpers.add(helper); }
       helper.onmessage = (e) => {
         try {
           if (e.data.type === 'part') progress(e.data.percent);
@@ -664,20 +667,88 @@ async function colorTexts(L, lc) {
   const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
   for (let i = 0; i < n; i++) if (recs[i] <= hd.numRecords) featOf[recs[i]] = i;
   const small = lc.files.colors ? await readLabelsFile(lc.files.colors, hd.numRecords, L.dbf.size, [lc.colorField], featOf, n, 'DMCOLOR2') : null;
-  let texts = small ? small.texts : null;
   L.colorSource = small ? 'colors file' : 'dbf';
-  if (!texts) {
-    texts = new Array(n).fill(null);
-    const reader = new SequentialReader(src, hd.headerLength);
-    for (let r = 1; r <= hd.numRecords; r++) {
-      if (!(await reader.ensure(hd.recordLength))) break;
-      const buf = reader.buf, o = reader.off;
-      reader.off += hd.recordLength;
-      if (featOf[r] < 0 || buf[o] === 0x2a) continue;      // Not loaded, or marked deleted.
-      texts[featOf[r]] = hd.decoder.decode(buf.subarray(o + field.offset, o + field.offset + field.length)).replace(/\0/g, '').trim();
-    }
+  return small ? small.texts : fieldTexts(src, hd, field, featOf, n);
+}
+
+/** One field of every feature, read from the whole .DBF file.  featOf: the feature of each record (-1 = none), n features. */
+async function fieldTexts(src, hd, field, featOf, n) {
+  const texts = new Array(n).fill(null);
+  const reader = new SequentialReader(src, hd.headerLength);
+  for (let r = 1; r <= hd.numRecords; r++) {
+    if (!(await reader.ensure(hd.recordLength))) break;
+    const buf = reader.buf, o = reader.off;
+    reader.off += hd.recordLength;
+    if (featOf[r] < 0 || buf[o] === 0x2a) continue;      // Not loaded, or marked deleted.
+    texts[featOf[r]] = hd.decoder.decode(buf.subarray(o + field.offset, o + field.offset + field.length)).replace(/\0/g, '').trim();
   }
   return texts;
+}
+
+// ======================================================================================
+// Show > ... by year (LAYERn_YEAR_FIELD; as DrawMapPC's MainForm.Years.vb): L.years holds the year of each point (0 = none).
+// While the panel is open, L.year is the year shown (0 = all) and L.clsOff the types (L.cls) that are unchecked; the points
+// left out are not drawn, and ID, MapTips and Counts within a box skip them.
+const leftOut = (L, i) => (!!L.clsOff && !!L.cls && !!L.clsOff[L.cls[i]]) || (!!L.year && L.years[i] !== L.year);
+
+/** The year in a date: 2023-05-14, 20230514, 5/14/2023, 2023 (0 = none). */
+function yearIn(text) {
+  for (const [d] of (text || '').matchAll(/\d+/g)) {
+    if (d.length !== 4 && d.length < 8) continue;          // 8 digits or more: YYYYMMDD.
+    const y = +d.slice(0, 4);
+    if (y >= 1900 && y <= 2099) return y;
+  }
+  return 0;
+}
+
+/** Read the years once, from the small .years file DrawMapPC writes, or from the .DBF; answers the years and how many points each has. */
+async function yearOpen(m) {
+  const L = layers[m.layerIndex];
+  if (!L.years) {
+    if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+    const src = openSource(L.dbf);
+    if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+    const hd = L.dbfHeader, n = L.rec.length;
+    const field = hd.fields.find((x) => x.name.toUpperCase() === m.field.toUpperCase());
+    if (!field) throw new Error(`The .DBF file has no field "${m.field}" (${L.name}_YEAR_FIELD).`);
+    const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
+    for (let i = 0; i < n; i++) if (L.rec[i] <= hd.numRecords) featOf[L.rec[i]] = i;
+    const small = m.file ? await readLabelsFile(m.file, hd.numRecords, L.dbf.size, [m.field], featOf, n, 'DMYEARS1') : null;
+    const known = new Map();
+    L.years = Uint16Array.from(small ? small.texts : await fieldTexts(src, hd, field, featOf, n), (t) => {
+      let y = known.get(t);
+      if (y === undefined) known.set(t, (y = yearIn(t)));
+      return y;
+    });
+    L.yearSource = small ? 'years file' : 'dbf';
+  }
+  const count = new Map();
+  for (const y of L.years) count.set(y, (count.get(y) || 0) + 1);
+  const list = [...count.keys()].filter((y) => y > 0).sort((a, b) => a - b);
+  self.postMessage({ type: 'yearOpenResult', id: m.id, list, totals: [L.years.length, ...list.map((y) => count.get(y))], source: L.yearSource });
+}
+
+function yearShow(m) {
+  const L = layers[m.layerIndex];
+  L.year = m.year;
+  L.clsOff = m.off;
+  self.postMessage({ type: 'yearShowResult', id: m.id });
+}
+
+/** The points of the year in the view on the screen (m.W x m.H, turned m.rot degrees clockwise): all, those drawn, and each type. */
+function yearCount(m) {
+  const L = layers[m.layerIndex], v = m.view, xy = L.xy, counts = new Array(256).fill(0);
+  const a = (m.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), W2 = m.W / 2, H2 = m.H / 2;
+  let total = 0, shown = 0;
+  for (let i = 0; i < L.rec.length; i++) {
+    if (L.year && L.years[i] !== L.year) continue;
+    const x = v.ox + xy[2 * i] * v.kx - W2, y = v.oy - xy[2 * i + 1] * v.ky - H2;
+    if (Math.abs(x * c - y * s) >= W2 || Math.abs(x * s + y * c) >= H2) continue;
+    total++;
+    if (!leftOut(L, i)) shown++;
+    if (L.cls) counts[L.cls[i]]++;
+  }
+  self.postMessage({ type: 'yearCountResult', id: m.id, total, shown, counts });
 }
 
 /** The Web Mercator box that encloses a Lat/Lon box (its edges stay straight), plus 1 m. */
@@ -1366,8 +1437,8 @@ function clip(x0, y0, x1, y1, minX, minY, maxX, maxY) {
   return [x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy];
 }
 
-/** One point symbol of size pixels centered on (x, y). */
-function drawSymbol(ctx, shape, x, y, size) {
+/** One point symbol of size pixels centered on (x, y).  turn: degrees the map is turned; an X is drawn turned back, so it stays an X on the screen. */
+function drawSymbol(ctx, shape, x, y, size, turn = 0) {
   const h = size / 2;
   ctx.beginPath();
   switch (shape) {
@@ -1377,6 +1448,12 @@ function drawSymbol(ctx, shape, x, y, size) {
     case 'CROSS':
       ctx.lineWidth = Math.max(2, size / 5);
       ctx.moveTo(x - h, y); ctx.lineTo(x + h, y); ctx.moveTo(x, y - h); ctx.lineTo(x, y + h); ctx.stroke(); return;
+    case 'X': {
+      ctx.lineWidth = Math.max(2, size / 5);
+      const r = (h - ctx.lineWidth * 0.35) * Math.SQRT2;                // The ends stay inside the symbol's square.
+      const a = (45 - turn) * Math.PI / 180, dx = r * Math.cos(a), dy = r * Math.sin(a);
+      ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.moveTo(x + dy, y - dx); ctx.lineTo(x - dy, y + dx); ctx.stroke(); return;
+    }
     case 'STAR':                           // Five points, one straight up; the inner corners are at 0.4 of the radius.
       for (let i = 0; i < 10; i++) {
         const r = i % 2 ? h * 0.4 : h, a = (i * 36 - 90) * Math.PI / 180;
@@ -1394,7 +1471,7 @@ function drawSymbol(ctx, shape, x, y, size) {
  */
 function stampPoints(ctx, L, v, dot, color, shape) {
   const w = v.width, h = v.height;
-  const spriteSize = Math.ceil(dot) + 4, half = spriteSize >> 1, n = spriteSize * spriteSize;
+  const spriteSize = Math.ceil(shape === 'X' && v.rot ? dot * 1.42 : dot) + 4, half = spriteSize >> 1, n = spriteSize * spriteSize;
   const alpha = [];
   const sc = new OffscreenCanvas(spriteSize, spriteSize);
   const sctx = sc.getContext('2d', { willReadFrequently: true });
@@ -1403,7 +1480,7 @@ function stampPoints(ctx, L, v, dot, color, shape) {
   for (let sy = 0; sy < SUB; sy++) {
     for (let sx = 0; sx < SUB; sx++) {
       sctx.clearRect(0, 0, spriteSize, spriteSize);
-      drawSymbol(sctx, shape, half + sx / SUB, half + sy / SUB, dot);
+      drawSymbol(sctx, shape, half + sx / SUB, half + sy / SUB, dot, v.rot || 0);
       const d = sctx.getImageData(0, 0, spriteSize, spriteSize).data;
       const a = new Uint8Array(n);
       for (let i = 0; i < n; i++) a[i] = d[4 * i + 3];
@@ -1422,10 +1499,11 @@ function stampPoints(ctx, L, v, dot, color, shape) {
   const xy = L.xy, count = xy.length / 2;
   const maxQx = w * SUB + lim, maxQy = h * SUB + lim;
 
-  const order = L.drawOrder;
+  const order = L.drawOrder, some = !!(L.year || L.clsOff);
   let shownClass = -1;
   for (let p = 0; p < count; p++) {
     const i = order ? order[p] : p;
+    if (some && leftOut(L, i)) continue;                    // Show > ... by year.
     if (order && L.cls[i] !== shownClass) {                 // COLOR_FIELD: the next range or value, drawn over the ones before it.
       shownClass = L.cls[i];
       [cr, cg, cb] = shownClass === 0 ? color : L.rangeColors[shownClass - 1];
@@ -1538,7 +1616,7 @@ function findNearest(v, x, y, halves, preferPx, hidden, insidePx, reachPx = Infi
         const sx = v.ox + xy[2 * i] * v.kx, sy = v.oy - xy[2 * i + 1] * v.ky;
         if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
         const d = Math.max(0, Math.sqrt((sx - x) ** 2 + (sy - y) ** 2) - half);
-        if (beatsBest(best, d, false, 0)) {
+        if (beatsBest(best, d, false, 0) && !leftOut(L, i)) {
           best = { layerIndex: k, record: L.rec[i], lon: xy[2 * i], lat: xy[2 * i + 1], distance: d };
         }
       }
@@ -1569,7 +1647,7 @@ function pointNearSpot(v, x, y, maxPx, hidden) {
     const xy = L.xy;
     for (let i = 0; i < L.rec.length; i++) {
       const d = Math.hypot(v.ox + xy[2 * i] * v.kx - x, v.oy - xy[2 * i + 1] * v.ky - y);
-      if (d <= maxPx && (!best || d < best.distance)) {
+      if (d <= maxPx && (!best || d < best.distance) && !leftOut(L, i)) {
         best = { layerIndex: k, record: L.rec[i], lon: xy[2 * i], lat: xy[2 * i + 1], distance: d };
       }
     }
@@ -2861,7 +2939,7 @@ async function countBox(m) {
       const xy = L.xy;
       for (let i = 0; i < L.rec.length; i++) {
         const x = xy[2 * i], y = xy[2 * i + 1];
-        if (x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat) recs.push(L.rec[i]);
+        if (x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat && !leftOut(L, i)) recs.push(L.rec[i]);
       }
     }
     const r = { k: q.k, count: recs.length, totals: null, groups: null };

@@ -5,7 +5,8 @@
 //   LAYERn                 Shape file of layer n (.SHP; its .SHX, .DBF and .PRJ beside it).
 //                          In the web app only the file name counts: the file is looked for in
 //                          the opened folder and its subfolders.
-//   LAYERn_SYMBOL_TYPE     Points: DOT, SQUARE, TRIANGLE, DIAMOND, CROSS or STAR (default DOT).
+//   LAYERn_SYMBOL_TYPE     Points: DOT, SQUARE, TRIANGLE, DIAMOND, CROSS, STAR or X (default DOT).
+//   LAYERn_LEGEND_SIZE_MM  Point layers: the symbol's size in the legend only (default: the size on the map).
 //                          Lines and polygons: LINE (the default).
 //   LAYERn_SYMBOL_SIZE_MM  Symbol size, or line width for LINE, in millimeters (default 1).
 //   LAYERn_SYMBOL_COLOR    Color name (RED, DarkGreen, PALE YELLOW ...), #RRGGBB, or R,G,B.
@@ -89,6 +90,9 @@
 //                          if you like, e.g. LinkID:Map-Block-Lot, CALC_ACRES (the area from the shape).
 //                          Default: the layer's MapTip, else a name field.  Polygon and line layers.  As DrawMapPC.
 //   LAYERn_WHATS_HERE_LABEL  The word that starts its line, e.g. Parcel (default: the Shape file's name).
+//   LAYERn_YEAR_FIELD      A point layer's date or year field, e.g. DATE: Tools > Show gets an entry with a slider that
+//                          shows one year at a time.  LAYERn_YEAR_LABEL, e.g. Crashes, names it (Crashes by year).
+//                          As DrawMapPC.
 //   LAYERn_START_OFF       T: the layer is turned off in the legend until you turn it on (default F).  Your own
 //                          choice in the legend is kept from then on.  As DrawMapPC.
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
@@ -119,14 +123,14 @@
 export const CONFIG_FILE_NAME = 'DrawMap_LinesAndPoints.cfg';
 const MAX_LAYERS = 50;
 export const LEGEND_ALPHA = 200;   // The LEGEND box: white at this alpha (about 78% opaque), as in the Windows DrawMap.
-export const SYMBOLS = ['DOT', 'SQUARE', 'TRIANGLE', 'DIAMOND', 'CROSS', 'STAR', 'LINE'];
+export const SYMBOLS = ['DOT', 'SQUARE', 'TRIANGLE', 'DIAMOND', 'CROSS', 'STAR', 'X', 'LINE'];
 
 const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FIELD', 'ONEWAY_FORWARD',
   'ONEWAY_BACKWARD', 'CLASS_FIELD', 'NAME_FIELDS', 'EXCLUDED_CLASSES', 'PENALTY_CLASSES', 'PENALTY_FACTOR',
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_WHATS_HERE|_WHATS_HERE_LABEL|_START_OFF)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_WHATS_HERE|_WHATS_HERE_LABEL|_START_OFF|_YEAR_FIELD|_YEAR_LABEL|_LEGEND_SIZE_MM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -479,6 +483,12 @@ function readLayer(n, value, errors) {
   }
   layer.whatsHereLabel = value(`${key}_WHATS_HERE_LABEL`);
   layer.startOff = trueFalse('_START_OFF', value(`${key}_START_OFF`), false);
+  layer.yearField = value(`${key}_YEAR_FIELD`);
+  if (layer.yearField.length > 0 && !/^[A-Za-z0-9_]{1,11}$/.test(layer.yearField)) {
+    errors.push(`${key}_YEAR_FIELD must be one DBF field name (found "${layer.yearField}").`);
+    layer.yearField = '';
+  }
+  layer.yearLabel = value(`${key}_YEAR_LABEL`);
   // LAYERn_COUNT_GROUP (one field) and _COUNT_SUM (number fields): Tools > Show > Counts within a box
   // lists the features in the box by that field, with totals (checked against the DBF when counted).
   const cg = fieldList('_COUNT_GROUP');
@@ -512,8 +522,16 @@ function readLayer(n, value, errors) {
       layer.symbolType = t.toUpperCase();
       layer.symbolTypeGiven = true;
     } else {
-      errors.push(`${key}_SYMBOL_TYPE must be DOT, SQUARE, TRIANGLE, DIAMOND, CROSS, STAR or LINE (found "${t}").`);
+      errors.push(`${key}_SYMBOL_TYPE must be DOT, SQUARE, TRIANGLE, DIAMOND, CROSS, STAR, X or LINE (found "${t}").`);
     }
+  }
+
+  layer.legendSizeMm = 0;                       // 0 = as on the map.
+  const legendSize = value(`${key}_LEGEND_SIZE_MM`);
+  if (legendSize.length > 0) {
+    const mm = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(legendSize) ? parseFloat(legendSize) : NaN;
+    if (!(mm > 0 && mm <= 50)) errors.push(`${key}_LEGEND_SIZE_MM must be a number of millimeters from 0 to 50 (found "${legendSize}").`);
+    else layer.legendSizeMm = mm;
   }
 
   const s = value(`${key}_SYMBOL_SIZE_MM`);

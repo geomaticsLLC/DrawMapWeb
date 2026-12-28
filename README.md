@@ -6,7 +6,7 @@ Mercator (a `.prj` naming `WGS_1984_Web_Mercator_Auxiliary_Sphere`) or State Pla
 (a Transverse Mercator `.prj` such as `NAD_1983_StatePlane_Maine_West_FIPS_1802_Feet`). It has
 the same tools as the Windows DrawMap:
 
-- Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
+- Full (the whole map), Window (zoom to a window), Drag, + and − (zoom), Prev and Next
 - the pan buttons, mouse-wheel zoom and dragging
 - ID (**Tools ▾ → ID**), which shows a feature's DBF record; choose ID again or press Esc to stop. Click the heading Field or Value
   in its window to sort the list: increasing, decreasing, then back to the file's order. Copy puts the whole list on the
@@ -153,7 +153,7 @@ the same tools as the Windows DrawMap:
   minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
   **A new version of DrawMap (YYYYMMDD:HH) is ready** with **Reload** (load it now) and **Later**
 - the map view is remembered: the next visit opens on the area shown when the page was closed
-  (Full Extent shows the whole map)
+  (Full shows the whole map)
 
 The toolbar has Full, Window, Drag, + and − (zoom), the pan buttons, Prev, Next,
 **Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
@@ -197,9 +197,9 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 
 | Key | Does |
 |---|---|
-| `F` | Full Extent |
-| `+` or `=` | Zoom In |
-| `-` | Zoom Out |
+| `F` | Full |
+| `+` or `=` | + (zoom in) |
+| `-` | − (zoom out) |
 | Arrow keys | Pan left, right, up, down |
 | `P` / `N` | Prev / Next |
 | `W` | Window |

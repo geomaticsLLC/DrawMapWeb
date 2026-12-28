@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=136';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=136';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=136';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=136';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=136';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=137';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=137';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=137';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=137';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=137';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,14 +36,14 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:10';
+const PUBLISHED = '20261228:14';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
   full: $('btnFull'), zoomIn: $('btnZoomIn'), zoomOut: $('btnZoomOut'), zoomWindow: $('btnZoomWindow'), drag: $('btnDrag'),
   prev: $('btnPrev'), next: $('btnNext'),
   shortcuts: $('btnShortcuts'),
-  id: $('btnId'), measure: $('btnMeasure'), open: $('btnOpen'), zoomLabel: $('zoomLabel'),
+  id: $('btnId'), measure: $('btnMeasure'), open: $('btnOpen'), zoomLabel: $('zoomLabel'), scaleFeet: $('scaleFeet'), scaleUnit: $('scaleUnit'),
   bookmarks: $('btnBookmarks'), markups: $('btnMarkups'), saveMap: $('btnSaveMap'), share: $('btnShare'),
   tools: $('btnTools'), toolsMenu: $('toolsMenu'), findItems: $('findItems'),
   pans: [...document.querySelectorAll('[data-pan]')],
@@ -58,7 +58,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=136', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=137', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -489,7 +489,7 @@ function setZoom(z) {
   recordView();
   updateHistoryButtons();
   if (loaded) computeTransform(W, H);
-  ui.zoomLabel.textContent = loaded ? zoomText() : '';
+  showScale();
   invalidate();
 }
 
@@ -498,9 +498,194 @@ function setZoom(z) {
 function zoomText() {
   const fpi = currentFeetPerInch();
   if (!isFinite(fpi)) return '';
+  if (atTypedScale() && typedMiles !== null) return `1" = ${typedMiles ? `${typedText} mi` : `${typedFeet.toLocaleString('en-US')} ft`}`;     // Typed in the box: as typed.
   if (fpi > 5280) return `1" = ${(fpi / 5280).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi`;
   return `1" = ${scaleFeetText(fpi)} ft`;
 }
+
+// ---- The scale box, for example 1"= 2.5 mi (as DrawMapPC's MainForm.ScaleBox.vb) ----
+// It looks like one line of text, but the number can be typed over: Enter draws the map at that scale about the same
+// center; Esc or a click elsewhere leaves the scale as it was.  Feet are whole numbers from 1 to 50000, miles 0.01 to
+// 99.99; for anything else a warning box says what is wrong: Retry goes back to the number, Cancel leaves the scale.
+// A click on ft or mi changes the unit and converts the number; the map does not move.  If the scale does not fit the
+// other unit, the box waits for a number in it.  While typing, m changes the unit to miles and f to feet, and the
+// number stays (2.5m, Enter).  The unit chosen is kept as long as the scale fits it: above 50,000 ft miles are shown,
+// and below 0.1 mi feet.  Until one is chosen, miles are shown above 5,280 ft.
+const MAX_SCALE_FEET = 50000, MIN_SCALE_MILES = 0.01, MAX_SCALE_MILES = 99.99, LEAST_MILES_SHOWN = 0.1;
+let scaleUnitChosen = null;        // true = miles, false = feet, null = not chosen yet.
+let typedFeet = 0;                 // The scale last typed: shown as typed, not rounded, while it is the map's scale.
+let typedText = '', typedMiles = null;      // What was typed for it, and its unit (null after a click on the unit).
+let scaleEditing = false;          // A number is being typed (also while the warning box or another window is in front).
+let scaleAsking = false;           // The warning box is open.
+let editMiles = false, editStart = '';      // The unit while typing, and the number and unit it started with.
+
+const atTypedScale = () => typedFeet > 0 && Math.abs(currentFeetPerInch() / typedFeet - 1) < 1e-6;
+/** Whether a scale is shown in this unit once it is chosen. */
+const scaleFits = (feet, miles) => (miles ? feet / FEET_PER_MILE >= LEAST_MILES_SHOWN - 1e-6 : feet < MAX_SCALE_FEET + 0.5);
+/** Miles with 1 or 2 decimals: 2.5, 3.0, 0.25. */
+const milesText = (feet) => (feet / FEET_PER_MILE).toFixed(2).replace(/0$/, '');
+
+function scaleShownInMiles() {
+  if (atTypedScale() && typedMiles !== null) return typedMiles;
+  const feet = currentFeetPerInch();
+  if (scaleUnitChosen === null) return feet > FEET_PER_MILE;
+  return scaleFits(feet, scaleUnitChosen) ? scaleUnitChosen : !scaleUnitChosen;
+}
+
+/** The feet for a number typed in feet or miles, or 0 when that unit does not take it. */
+function parseScale(text, miles) {
+  const t = text.replace(/,/g, '').trim();
+  if (!(miles ? /^(\d+\.?\d{0,2}|\.\d{1,2})$/ : /^\d+$/).test(t)) return 0;
+  const v = Number(t);
+  if (miles) return v >= MIN_SCALE_MILES && v <= MAX_SCALE_MILES ? v * FEET_PER_MILE : 0;
+  return v <= MAX_SCALE_FEET ? v : 0;
+}
+
+/** What is wrong with a number that parseScale does not take, and what can be typed. */
+function scaleProblem(text, miles) {
+  const t = text.trim(), plain = t.replace(/,/g, ''), typed = `${t} ${miles ? 'mi' : 'ft'}`, v = Number(plain);
+  const wrong = !t ? 'No scale was typed.'
+    : !/^(\d+\.?\d*|\.\d+)$/.test(plain) ? `'${t}' is not a number.`
+    : v > (miles ? MAX_SCALE_MILES : MAX_SCALE_FEET) ? `${typed} is over the limit.`
+    : v < (miles ? MIN_SCALE_MILES : 1) ? `${typed} is under the limit.`
+    : miles ? `${typed} has more than 2 decimals.` : `${typed} is not a whole number.`;
+  return `${wrong}\n${miles ? 'Miles: 0.01 to 99.99, up to 2 decimals.' : 'Feet: whole numbers, 1 to 50,000.'}`;
+}
+
+/** A number for typing over: whole feet, or miles to 2 decimals; '' when the unit does not take it. */
+function scaleNumber(feet, miles) {
+  const t = miles ? milesText(feet) : String(Math.round(feet));
+  return parseScale(t, miles) > 0 ? t : '';
+}
+
+/** The number shown while nothing is being typed. */
+function scaleShownNumber(miles) {
+  const feet = currentFeetPerInch();
+  if (atTypedScale()) {
+    if (typedMiles !== null) return typedText;
+    if (!miles) return String(Math.round(feet));
+  }
+  if (miles) return feet / FEET_PER_MILE < 100 ? milesText(feet) : (feet / FEET_PER_MILE).toFixed(1);
+  return scaleFeetText(feet).replace(/,/g, '');
+}
+
+function showScale() {
+  const on = !!data && isFinite(currentFeetPerInch()), box = ui.scaleFeet;
+  if (ui.zoomLabel.hidden === on) ui.zoomLabel.hidden = !on;
+  if (!on) return;
+  const miles = scaleEditing ? editMiles : scaleShownInMiles(), unit = miles ? 'mi' : 'ft';
+  if (!scaleEditing) { const number = scaleShownNumber(miles); if (box.value !== number) box.value = number; }
+  if (ui.scaleUnit.textContent !== unit) ui.scaleUnit.textContent = unit;
+  // As wide as the number (a point is narrower than a digit); while typing, room for 5 digits.  It grows to the left.
+  const digits = box.value.length - (box.value.includes('.') ? 0.6 : 0);
+  const width = `calc(${Math.max(scaleEditing ? 5 : 1, digits).toFixed(1)}ch + 3px)`;
+  if (box.style.width !== width) box.style.width = width;
+}
+
+/** Draw the map at 1" = feet about the same center (as far as the zoom limits allow). */
+function setFeetPerInch(feet) {
+  if (!data || !(mapScale > 0) || !(feet > 0)) return;
+  typedFeet = feet;
+  setZoom(zoomFactor * currentFeetPerInch() / feet);
+}
+
+/** Enter in the scale box: draw the map at the scale typed, or say what can be typed. */
+function enterScale() {
+  const box = ui.scaleFeet;
+  if (box.value && `${box.value} ${editMiles}` === editStart) { box.blur(); return; }       // Nothing changed.
+  const feet = parseScale(box.value, editMiles);
+  if (!(feet > 0)) {
+    const dlg = $('scaleDlg');
+    $('scaleDlgText').textContent = scaleProblem(box.value, editMiles);
+    dlg.returnValue = '';                  // Esc closes it as Cancel does.
+    scaleAsking = true;
+    dlg.showModal();
+    return;
+  }
+  if (!editStart.endsWith(` ${editMiles}`)) scaleUnitChosen = editMiles;
+  typedMiles = editMiles;
+  typedText = editMiles ? milesText(feet) : String(feet);
+  scaleEditing = false;
+  setFeetPerInch(feet);
+  box.blur();
+}
+$('scaleDlg').onclose = () => {
+  scaleAsking = false;
+  if ($('scaleDlg').returnValue === 'retry') {
+    ui.scaleFeet.focus();
+    ui.scaleFeet.select();
+  } else {                                 // The scale stays as it was.
+    scaleEditing = false;
+    ui.scaleFeet.blur();
+    showScale();
+  }
+};
+
+ui.scaleFeet.onfocus = () => {
+  if (!data || scaleEditing) return;       // scaleEditing: back from the warning box or another window.
+  editMiles = scaleShownInMiles();
+  ui.scaleFeet.value = scaleNumber(currentFeetPerInch(), editMiles);
+  editStart = `${ui.scaleFeet.value} ${editMiles}`;
+  scaleEditing = true;
+  ui.scaleFeet.select();
+  showScale();
+};
+ui.scaleFeet.onblur = () => {
+  if (scaleAsking || document.activeElement === ui.scaleFeet) return;       // The warning box, or another window, is in front.
+  scaleEditing = false;
+  showScale();
+};
+ui.scaleFeet.onbeforeinput = (e) => {
+  if (e.inputType !== 'insertText' || !e.data) return;                      // A pasted text is checked at Enter.
+  if (/^[mf]$/i.test(e.data)) {
+    editMiles = /m/i.test(e.data);
+    e.preventDefault();
+    showScale();
+    return;
+  }
+  // As many digits as either unit takes; the number is checked against its unit at Enter, since the unit may be typed last.
+  const box = ui.scaleFeet, t = box.value.slice(0, box.selectionStart) + e.data + box.value.slice(box.selectionEnd);
+  if (!/^(\d{0,5}|\d{0,2}\.\d{0,2})$/.test(t)) e.preventDefault();
+};
+ui.scaleFeet.oninput = () => showScale();
+ui.scaleFeet.onkeydown = (e) => {
+  e.stopPropagation();                 // Typing here is not a map shortcut.
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    enterScale();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    scaleEditing = false;
+    ui.scaleFeet.blur();
+    showScale();
+  }
+};
+
+ui.scaleUnit.onmousedown = (e) => e.preventDefault();       // The keyboard stays with the number being typed.
+ui.scaleUnit.onclick = () => {
+  if (!data || !(mapScale > 0)) return;
+  const box = ui.scaleFeet;
+  if (scaleEditing) {                      // While typing: the number typed is converted.
+    const feet = parseScale(box.value, editMiles);
+    editMiles = !editMiles;
+    box.value = feet > 0 ? scaleNumber(feet, editMiles) : '';
+    box.focus();
+    box.select();
+    showScale();
+    return;
+  }
+  const miles = !scaleShownInMiles();
+  if (scaleFits(currentFeetPerInch(), miles)) {
+    scaleUnitChosen = miles;
+    typedMiles = null;
+  } else {                                 // e.g. feet for the whole state: wait for a number in that unit.
+    box.focus();
+    editMiles = miles;
+    box.value = scaleNumber(currentFeetPerInch(), miles);
+    box.select();
+  }
+  showScale();
+};
 
 /** Feet rounded for the zoom box: 3 significant digits from 100 ft up, whole feet from 10, one decimal below. */
 function scaleFeetText(feet) {
@@ -642,8 +827,7 @@ function paint() {
   // Start a new background drawing if the view has changed (not while dragging: the overscan
   // margin is shown meanwhile, and the map is redrawn when the button is released).
   const target = targetView();
-  const zt = zoomText();             // The scale also changes when the window is resized.
-  if (ui.zoomLabel.textContent !== zt) ui.zoomLabel.textContent = zt;
+  showScale();                      // The scale also changes when the window is resized.
   if (!dragging && !rotating && (!mapImage || !sameView(mapImageView, target)) && !(renderBusy && sameView(renderingView, target)) &&
       !sameView(failedView, target)) {
     startRender(target);
@@ -699,7 +883,7 @@ function furnitureRect() {
  *  when that leaves too little room right of the legend (legendRight), R ends above the zoom box instead. */
 function scaleBarRect(R, legendRight = 0) {
   const el = ui.zoomLabel;
-  if (!el.textContent || !el.offsetWidth) return R;
+  if (!el.offsetWidth) return R;
   const left = el.offsetLeft * dpr, top = el.offsetTop * dpr, gap = 4 * dpr;
   if (R.bottom <= top - gap || R.right <= left) return R;
   const right = Math.max(R.left + 1, left - gap);
@@ -2369,7 +2553,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=136', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=137', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -6307,7 +6491,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=136');
+    const m = await import('./testhooks.js?v=137');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

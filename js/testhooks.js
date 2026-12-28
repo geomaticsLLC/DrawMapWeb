@@ -3,9 +3,9 @@
 // data folder and offers window.drawmapTest for automated checks; every check reports counts
 // and timings only, never the contents of the files.
 
-import { HttpFolder, folderFromFileList } from './sources.js?v=136';
-import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=136';
-import { utmToLatLon, latLonToUtm, geodeticDistance, coordinateLines } from './geo.js?v=136';
+import { HttpFolder, folderFromFileList } from './sources.js?v=137';
+import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=137';
+import { utmToLatLon, latLonToUtm, geodeticDistance, coordinateLines } from './geo.js?v=137';
 
 export function install(app) {
   const t = {
@@ -28,6 +28,74 @@ export function install(app) {
         ms.push(Math.round(performance.now() - t0));
       }
       return { lines, ms };
+    },
+    /** The scale box, as DrawMapPC's /scaletest: type scales, click the unit, answer the warning box.  Click on the map first: the page needs the keyboard. */
+    async scaleTest() {
+      const $ = (id) => document.getElementById(id), f = $('scaleFeet'), u = $('scaleUnit'), d = $('scaleDlg'), out = [];
+      if (!document.hasFocus()) return 'Click on the map first.';
+      let checks = 0;
+      const wait = () => new Promise((r) => setTimeout(r, 60));
+      const feet = () => { const s = app.getState(); return 111320 / (s.toScreen(s.centerLon, s.centerLat).y - s.toScreen(s.centerLon, s.centerLat + 0.001).y) * 0.001 / 0.3048 * 96 * s.dpr; };
+      const at = (ft) => Math.abs(feet() / ft - 1) < 1e-5;
+      const check = (name, ok) => { checks++; if (!ok) out.push(`FAIL ${name}   box: ${f.value} ${u.textContent}, ${feet()} ft`); };
+      const shows = (number, unit) => f.value === number && u.textContent === unit;
+      const typing = () => document.activeElement === f;
+      const start = async () => { f.focus(); await wait(); };
+      const type = (keys) => {
+        for (const c of keys) {
+          if (!f.dispatchEvent(new InputEvent('beforeinput', { data: c, inputType: 'insertText', cancelable: true }))) continue;
+          f.setRangeText(c, f.selectionStart, f.selectionEnd, 'end');
+          f.dispatchEvent(new InputEvent('input'));
+        }
+      };
+      const key = async (k) => { f.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await wait(); };
+      const enter = async (keys) => { await start(); type(keys); await key('Enter'); };
+      const press = async (b) => { b.click(); await wait(); };
+      const answer = async (value) => { const closed = new Promise((r) => d.addEventListener('close', r, { once: true })); d.querySelector(`[value=${value}]`).click(); await closed; await wait(); };
+      const c0 = app.getState(), lon = c0.centerLon, lat = c0.centerLat;
+      for (const [keys, number, unit, ft] of [['1000f', '1000', 'ft', 1000], ['1', '1', 'ft', 1], ['12000', '12000', 'ft', 12000], ['50000', '50000', 'ft', 50000], ['2.5m', '2.5', 'mi', 13200],
+        ['2.25', '2.25', 'mi', 11880], ['2', '2.0', 'mi', 10560], ['.25', '0.25', 'mi', 1320], ['0.01', '0.01', 'mi', 52.8], ['99.99', '99.99', 'mi', 527947.2], ['400f', '400', 'ft', 400]]) {
+        await enter(keys);
+        check(`Type ${keys}`, at(ft) && shows(number, unit) && !typing() && app.getState().centerLon === lon && app.getState().centerLat === lat && f.scrollWidth <= f.clientWidth);
+      }
+      for (const [number, unit] of [['', 'f'], ['0', 'f'], ['50001', 'f'], ['2.5', 'f'], ['0', 'm'], ['0.00', 'm'], ['100', 'm'], ['', 'm']]) {
+        await start();
+        f.value = '';
+        type(number + unit);
+        await key('Enter');
+        out.push(`     ${$('scaleDlgText').textContent.replace('\n', ' | ')}`);
+        check(`Warning for '${number}' ${unit}`, d.matches(':modal') && f.value === number);
+        await answer('retry');
+        check('  Retry: back in the box', !d.open && typing() && f.value === number && f.selectionEnd - f.selectionStart === number.length);
+        await key('Enter');
+        await answer('cancel');
+        check('  Cancel: the scale as it was', !d.open && !typing() && at(400) && shows('400', 'ft'));
+      }
+      for (const [keys, number] of [['123456', '12345'], ['2.555', '2.55'], ['1x-2 3', '123'], ['1.2.3', '1.23'], ['123.4', '1234']]) {
+        await start(); type(keys);
+        check(`Keys ${keys} give ${number}`, f.value === number);
+        await key('Escape');
+        check('  Esc', shows('400', 'ft') && at(400));
+      }
+      await enter('13200');
+      await press(u); check('Click ft: 13200 ft is 2.5 mi, the map stays', shows('2.5', 'mi') && at(13200) && !typing());
+      await press(u); check('Click mi: back to 13200 ft', shows('13200', 'ft') && at(13200));
+      await press($('btnZoomOut')); check('Zoom out: still feet', shows('26400', 'ft'));
+      await press($('btnZoomOut')); check('Above 50,000 ft: miles', shows('10.0', 'mi'));
+      await press($('btnZoomIn')); check('Zoom back in: feet again', shows('26400', 'ft'));
+      await press(u); check('Click: miles chosen', shows('5.0', 'mi'));
+      for (let i = 0; i < 5; i++) await press($('btnZoomIn'));
+      check('Still miles', shows('0.16', 'mi'));
+      await press($('btnZoomIn')); check('Below 0.1 mi: feet', /^41[23]$/.test(f.value) && u.textContent === 'ft');
+      await press(u); check('Click ft there: waits for miles', shows('0.08', 'mi') && typing());
+      await key('Escape'); check('  Esc: feet again', u.textContent === 'ft' && !typing());
+      await enter('50m');
+      await press(u); check('Click mi at 50 mi: waits for feet, empty', shows('', 'ft') && typing() && at(264000));
+      type('20000'); await key('Enter'); check('  Type 20000', shows('20000', 'ft') && at(20000));
+      await start(); type('10560'); await press(u);
+      check('Click while typing converts it', shows('2.0', 'mi') && typing() && at(20000));
+      await key('Enter'); check('  Enter', shows('2.0', 'mi') && at(10560));
+      return [...out, `${checks} checks, ${out.filter((t) => t.startsWith('FAIL')).length} failed`];
     },
     /** Load summary: per-layer counts and the extent (numbers only). */
     summary() {

@@ -109,9 +109,14 @@ the same tools as the Windows DrawMap:
   point clicked, is on the clipboard, with a blank line between points. Cancel or Esc ends it.
   DrawMapPhone shows the height at the top of the map.
 - a scale bar and a north arrow
-- the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
-  inch of screen, in the legend's colors (see-through white with a thin gray border). Above 5,280 ft
-  it is in miles, for example `1" = 2.5 mi`. The scale is
+- the scale box at the lower right, for example `1"= 50 ft`: the map scale, ground distance to one
+  inch of screen. Above 5,280 ft it is in miles, for example `1"= 2.5 mi`. To set the scale, click the number,
+  type another and press Enter: the map is drawn at that scale about the same center (Esc leaves it as it was).
+  Feet are whole numbers from 1 to 50000, miles 0.01 to 99.99 with up to 2 decimals; for anything else a warning
+  says what is wrong (Retry: type another number, Cancel: leave the scale as it was). To change the unit, click `ft`
+  or `mi`: the number is converted and the map does not move. While typing, `m` changes it to miles and `f` to feet
+  (`2.5m`, Enter). The unit you choose is kept while the scale fits it: above 50,000 ft it is miles, below 0.1 mi feet.
+  The scale is
   measured like `LABEL_SCALE`, `MIN_SCALE` and `MAX_SCALE`, so it shows the number to use for
   them; those are always in feet, so multiply miles by 5,280. It changes with every zoom, and also when the window is resized
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the

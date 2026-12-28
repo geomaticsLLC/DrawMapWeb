@@ -153,8 +153,8 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 **Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
 
 1. Shortcuts…
-2. ID, Measure ▸
-3. Find ▸, Show ▸, Route ▸
+2. Show ▸, ID, Measure ▸
+3. Find ▸, Route ▸
 4. Bookmarks…, Markups…, Save or Print Map…, Share this view…
 
 **Measure ▸** holds Distance and Area by polygon.

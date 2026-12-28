@@ -255,3 +255,43 @@ function haversine(lat1, lon1, lat2, lon2) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * DEG) * Math.cos(lat2 * DEG) * Math.sin(dLon / 2) ** 2;
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+// ---- The coordinates of a point as text (Show > Coordinates...; as CoordinateLines in DrawMapPC's MainForm.Show.vb) ----
+/** A State Plane zone of Maine: NAD 83, US survey feet. */
+function maineZone(centralMeridian, latOrigin, falseEasting, scale) {
+  return transverseMercatorFromPrj('PROJCS["",GEOGCS["",DATUM["",SPHEROID["GRS_1980",6378137.0,298.257222101]],UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],'
+    + `PARAMETER["False_Easting",${falseEasting}],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",${centralMeridian}],PARAMETER["Scale_Factor",${scale}],PARAMETER["Latitude_Of_Origin",${latOrigin}],`
+    + 'UNIT["Foot_US",0.3048006096012192]]');
+}
+const MAINE_WEST = maineZone(-70.1666666666667, 42.8333333333333, 2952750, 0.999966666666667);     // FIPS 1802
+const MAINE_EAST = maineZone(-68.5, 43.6666666666667, 984250, 0.9999);                             // FIPS 1801
+
+/**
+ * Maine's State Plane zone at a point: 'W', 'E', 'WE' near the line between them, or '' outside Maine.
+ * The law gives each county to a zone (West: Androscoggin, Cumberland, Franklin, Kennebec, Lincoln, Oxford,
+ * Sagadahoc, Somerset, York).  The counties are not in the map, so both are shown where the longitude does not settle it.
+ */
+export function maineZones(lat, lon) {
+  if (lat < 42.9 || lat > 47.5 || lon < -71.2 || lon > -66.8) return '';
+  if (lon <= (lat < 44.9 ? -69.6 : -70.15)) return 'W';
+  return lon >= -69.15 ? 'E' : 'WE';
+}
+
+/** The coordinates of a point, one labeled line for each kind asked for; Lat-Lon alone has no label (ready to paste). */
+export function coordinateLines(lat, lon, { latLon, utm, statePlane }) {
+  const n1 = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const lines = [];
+  if (latLon) lines.push(`${utm || statePlane ? 'Lat-Lon:  ' : ''}${lat.toFixed(6)}, ${lon.toFixed(6)}`);
+  if (utm) {
+    const zone = Math.max(1, Math.min(60, Math.floor((lon + 180) / 6) + 1)), [x, y] = latLonToUtm(lat, lon, zone);
+    lines.push(`UTM zone ${zone}N (meters):  E ${n1(x)}   N ${n1(y)}`);
+  }
+  if (statePlane) {
+    const zones = maineZones(lat, lon);
+    const add = (name, tm) => { const [x, y] = latLonToTm(lat, lon, tm); lines.push(`State Plane ${name} (US feet):  E ${n1(x)}   N ${n1(y)}`); };
+    if (zones.includes('W')) add('Maine West', MAINE_WEST);
+    if (zones.includes('E')) add('Maine East', MAINE_EAST);
+    if (!zones) lines.push('State Plane:  only spots in Maine have it here');
+  }
+  return lines;
+}

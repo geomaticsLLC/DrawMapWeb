@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261227:07">
+  <meta name="published" content="20261228:06">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=127">
+  <link rel="stylesheet" href="css/app.css?v=128">
   <!-- Ask for everything the page needs at once, not one thing after another: the scripts, and with ?data=<name> the list of files and the settings (used by js/sources.js). -->
-  <link rel="modulepreload" href="js/app.js?v=127">
-  <link rel="modulepreload" href="js/config.js?v=127">
-  <link rel="modulepreload" href="js/sources.js?v=127">
-  <link rel="modulepreload" href="js/geo.js?v=127">
-  <link rel="modulepreload" href="js/savemap.js?v=127">
-  <link rel="modulepreload" href="js/areatools.js?v=127">
-  <link rel="modulepreload" href="js/worker.js?v=127">
+  <link rel="modulepreload" href="js/app.js?v=128">
+  <link rel="modulepreload" href="js/config.js?v=128">
+  <link rel="modulepreload" href="js/sources.js?v=128">
+  <link rel="modulepreload" href="js/geo.js?v=128">
+  <link rel="modulepreload" href="js/savemap.js?v=128">
+  <link rel="modulepreload" href="js/areatools.js?v=128">
+  <link rel="modulepreload" href="js/worker.js?v=128">
   <script>
     (function () {
       var name = new URLSearchParams(location.search).get('data');
@@ -80,7 +80,7 @@
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Show</button>
           <div class="subMenu" role="menu">
             <button id="btnWhatsHere" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click a spot on the map to list the parcel, street, town, zones, water and elevation there" disabled>What's Here</button>
-            <button id="btnCopyLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: each Lat, Lon is listed and copied to the clipboard" disabled>Lat-Lon</button>
+            <button id="btnCopyLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: their coordinates (Lat-Lon, UTM and State Plane) are listed and copied to the clipboard" disabled>Coordinates&hellip;</button>
             <button id="btnElevation" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: the height of each is listed, read from the contours (needs a contour layer)" disabled>Elevation</button>
             <div class="subWrap">
               <button class="menuItem subHead" type="button" aria-haspopup="menu">Google</button>
@@ -212,6 +212,18 @@
     <span id="coordText"></span>
   </div>
 
+  <!-- Show > Coordinates...: which coordinates to show. -->
+  <dialog id="coordDlg">
+    <form method="dialog">
+      <h2>Coordinates</h2>
+      <div>Show these coordinates of each spot you click:</div>
+      <label><input type="checkbox" id="coLatLon"> Lat-Lon</label>
+      <label><input type="checkbox" id="coUtm"> UTM</label>
+      <label><input type="checkbox" id="coPlane"> State Plane</label>
+      <div id="coNote" class="note"></div>
+      <div class="buttons"><button value="ok" id="coOk">OK</button><button type="button" id="coCancel">Cancel</button></div>
+    </form>
+  </dialog>
   <dialog id="ringsDlg">
     <form method="dialog">
       <h2>Area by time rings</h2>
@@ -344,6 +356,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=127"></script>
+  <script type="module" src="js/app.js?v=128"></script>
 </body>
 </html>

@@ -90,8 +90,11 @@ the same tools as the Windows DrawMap:
 - Go to a latitude and longitude (**Tools ▾ → Find ▸ → Lat-Lon…**): type them, and **Go to** centers the map there at the same
   scale, with a pale yellow dot (Esc removes it); the point may be outside the map. Latitude up to
   45 and longitude 65 to 72 west are accepted; the minus sign on the longitude may be left out.
-- Copy a latitude and longitude (**Tools ▾ → Show ▸ → Lat-Lon**): then click a spot on the map; its latitude and longitude are copied as
-  `43.657012, -70.258134` (ready to paste into Find ▸ Lat-Lon or Google Maps) and listed in the Lat-Lon window, and the spot gets the pale yellow dot. The tool stays on for the next click; Esc, Cancel or another tool ends it.
+- Coordinates (**Tools ▾ → Show ▸ → Coordinates…**): tick **Lat-Lon**, **UTM** and **State Plane** (one, two or all three) and click **OK**. Then click a
+  spot on the map: its coordinates are listed in the Coordinates window, a labeled line for each, and copied to the clipboard, and
+  the spot gets the pale yellow dot. UTM is in meters. State Plane is Maine West or Maine East (NAD 83) in US survey feet; the zone goes
+  by county, so near the line between them both are listed. With only Lat-Lon ticked the copy is plain, `43.657012, -70.258134`, ready
+  to paste into Find ▸ Lat-Lon or Google Maps. The tool stays on for the next click; Esc, Cancel or another tool ends it.
 - Elevation (**Tools ▾ → Show ▸ → Elevation**): with a contour layer (one with `LAYERn_INDEX_FIELD`), click
   spots on the map and the Elevation window lists the height of each, for example `about 41.3 ft (between the 40
   and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
@@ -151,7 +154,7 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 
 **Find ▸** has Within a distance and Select by attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
-**Show ▸** has three groups, separated by lines: What's Here, Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
+**Show ▸** has three groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
 A tool that stays on (Start-Stop, Multi-Stop, Distance, Area by polygon, ID) shows as pressed in the
@@ -689,7 +692,7 @@ Both versions (web and Windows) can take a location back from Google Maps throug
 
 Notes:
 
-- The other way, from DrawMap to Google Maps: **Tools ▾ → Show ▸ → Lat-Lon**, click the spot, then
+- The other way, from DrawMap to Google Maps: **Tools ▾ → Show ▸ → Coordinates…**, tick only **Lat-Lon**, click OK and the spot, then
   paste into Google's search box and press Enter.
 - Do not use Google's **Share** button: its short `maps.app.goo.gl` link does not hold the
   location, and DrawMap says so.

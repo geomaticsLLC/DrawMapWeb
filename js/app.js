@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=127';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=127';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=127';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=127';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=127';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=128';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=128';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=128';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=128';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=128';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261227:07';
+const PUBLISHED = '20261228:06';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=127', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=128', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -114,7 +114,8 @@ let measureMode = false, measurePoints = [], measureTotalFeet = 0;
 let measureFinished = false;           // Right-clicked: the next left-click starts a new measurement.
 let measureDone = [];                 // Finished lines (areas): [{points, text}], kept on the map and in the window.
 let measureCount = 0, measureCurrentText = '';   // The number and window text of the line (area) being clicked.
-let copiedText = [];                  // Show > Lat-Lon: the window's lines, one per click.
+let copiedText = [];                  // Show > Coordinates: the window's entries, one per click.
+let coordKinds = { latLon: true, utm: true, statePlane: true };     // The coordinates last ticked.
 let streetViewCount = 0;              // Google > Street View: places opened since the tool was chosen.
 let measureMouse = null;              // Distance: mouse position for the rubber-band line, or null.
 let measureArea = false;              // True: measureMode is the Area tool (it shares Distance's mode).
@@ -122,7 +123,7 @@ let prof = null;                      // Elevation profile (Distance, Profile): 
 const AREA_FILL_COLOR = 'rgba(144,238,144,0.32)';  // Pale green, see-through.
 let goTo = null;                      // Lat, Lon: {lat, lon} of the pale yellow dot, or null.
 let lastLatText = '', lastLonText = '';
-let copyMode = false;                 // Copy Lat Lon: the next click on the map copies its latitude and longitude.
+let copyMode = false;                 // Coordinates: the next click on the map lists and copies its coordinates.
 let streetViewMode = false;           // Launch Street View: a click on a street opens Google Street View there.
 let streetViewBusy = false;
 let whatsMode = false;                // Show > What's Here: a click on the map lists what is there.
@@ -134,7 +135,7 @@ let selectFound = null;                 // {count, headings, rows, box, version 
 let selectPicked = null;                // The row clicked (gold): {f, row, box, parts}.
 let elevMode = false;                 // Show > Elevation: a click on the map gives the height there.
 const ELEV_PROMPT = 'Elevation: left-click a spot on the map to see its height.  Esc, Cancel or another tool ends Elevation.';
-const COPY_PROMPT = 'Lat-Lon: left-click a spot on the map to copy its latitude and longitude.  Esc, Cancel or another tool ends Lat-Lon.';
+const COPY_PROMPT = 'Coordinates: left-click a spot on the map to see and copy its coordinates.  Esc, Cancel or another tool ends Coordinates.';
 const MEASURE_LINE_COLOR = 'rgb(0,100,0)';         // Dark green: the clicked segments.
 const MEASURE_BAND_COLOR = 'rgb(144,238,144)';     // Pale green: last point to the mouse.
 let dragMode = false;
@@ -1870,7 +1871,29 @@ function askLatLon() {
   latBox.select();
 }
 
-// ---- Copy Lat Lon: the next click (not a drag) on the map copies that point ----
+// ---- Coordinates: choose Lat-Lon, UTM and/or State Plane; then each click (not a drag) on the map lists and copies that point ----
+/** The Coordinates... entry: ask which coordinates to show, then start; choosing it again ends it. */
+function chooseCoordinates() {
+  closeToolsMenu();
+  if (!data) return;
+  if (copyMode) { setCopyMode(false); return; }
+  const dlg = $('coordDlg'), boxes = { latLon: $('coLatLon'), utm: $('coUtm'), statePlane: $('coPlane') }, note = $('coNote');
+  for (const k in boxes) boxes[k].checked = coordKinds[k];
+  note.textContent = '';
+  let ok = false;
+  $('coOk').onclick = (e) => {
+    e.preventDefault();
+    if (!Object.values(boxes).some((b) => b.checked)) { note.textContent = 'Tick at least one.'; return; }
+    for (const k in boxes) coordKinds[k] = boxes[k].checked;
+    ok = true;
+    dlg.close('ok');
+  };
+  $('coCancel').onclick = () => dlg.close('cancel');
+  dlg.onclose = () => { if (ok) { endOtherTools(ui.copyLatLon); setCopyMode(true); } canvas.focus(); };
+  dlg.showModal();
+  $('coOk').focus();
+}
+
 function setCopyMode(on) {
   if (on && dragMode) setDragMode(false);
   if (on && idMode) setIdMode(false);
@@ -1883,7 +1906,10 @@ function setCopyMode(on) {
   copiedText = [];
   ui.copyLatLon.setAttribute('aria-pressed', String(on));
   showPrompt(on ? COPY_PROMPT : '');
-  if (on) openShowWin('copy', 'Lat-Lon', 'Left-click a spot on the map: its Lat, Lon is listed here and copied to the clipboard, ready to paste into Find > Lat-Lon or Google Maps.  Cancel or Esc ends Lat-Lon.');
+  if (on) {
+    const paste = coordKinds.latLon && !coordKinds.utm && !coordKinds.statePlane ? '  They are ready to paste into Find > Lat-Lon or Google Maps.' : '';
+    openShowWin('copy', 'Coordinates', `Left-click a spot on the map: its coordinates are listed here and copied to the clipboard.${paste}  Cancel or Esc ends Coordinates.`);
+  }
   else closeShowWin('copy');
   setCursor();
 }
@@ -1893,19 +1919,20 @@ function latLonText(lat, lon) {
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 }
 
-/** A click of Copy Lat Lon: copy the point and mark it with the pale yellow dot (the tool stays on for the next click). */
+/** A click of Coordinates: copy the point, list it and mark it with the pale yellow dot (the tool stays on for the next click). */
 function copyLatLonAt(p) {
-  const ll = screenToLatLon(p), text = latLonText(ll.lat, ll.lon);
+  const ll = screenToLatLon(p), lines = coordinateLines(ll.lat, ll.lon, coordKinds), text = lines.join('\n');
   goTo = { lat: ll.lat, lon: ll.lon };
   invalidate();
   const list = (note) => {
-    copiedText.push(`${copiedText.length + 1}.  ${text}`);
+    copiedText.push(`${copiedText.length + 1}.  ${lines.join('\n    ')}`);
     setShowText(copiedText.join('\n') + note);
   };
-  const done = () => list('    (on the clipboard)');
+  const gap = lines.length > 1 ? '\n    ' : '    ';
+  const done = () => list(gap + '(on the clipboard)');
   const failed = () => {
-    list('    (this browser did not allow copying)');
-    showMessage('Lat-Lon', `This browser did not allow copying.  The point is ${text}`);
+    list(gap + '(this browser did not allow copying)');
+    showMessage('Coordinates', `This browser did not allow copying.  The point is ${text}`);
   };
   const oldWay = () => (copyTextOldWay(text) ? done() : failed());   // For browsers that refuse the clipboard API.
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, oldWay);
@@ -2066,7 +2093,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=127', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=128', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3180,7 +3207,7 @@ ui.measure.onclick = () => toggleMeasure(false);
 ui.area.onclick = () => toggleMeasure(true);
 ui.count.onclick = () => { closeToolsMenu(); if (data) setCountMode(!countMode); };
 ui.latLon.onclick = askLatLon;
-ui.copyLatLon.onclick = () => { closeToolsMenu(); if (data) setCopyMode(!copyMode); };
+ui.copyLatLon.onclick = chooseCoordinates;
 ui.route.onclick = () => chooseRoute(false);
 ui.multiStop.onclick = () => chooseRoute(true);
 ui.driveTime.onclick = () => chooseDrive(false);
@@ -4532,7 +4559,7 @@ for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
   w.querySelector('.subHead').addEventListener('click', openThis);
 }
 // The mouse over a plain item closes the lists open beside it: ID, Bookmarks and
-// Markups close every list; Lat-Lon or an Area item in Show closes Google.
+// Markups close every list; Coordinates or an Area item in Show closes Google.
 for (const b of ui.toolsMenu.querySelectorAll(':scope > button, .subMenu > button')) {
   const list = b.parentElement;
   b.addEventListener('pointerenter', () => { for (const o of list.querySelectorAll('.subWrap.open')) o.classList.remove('open'); });
@@ -4556,7 +4583,7 @@ $('mkCancelPanel').onclick = closeToolWin;
 
 // ======================================================================================
 // Tools stay on until Esc, their Cancel button, choosing them again, or choosing another tool.
-// Map tools (Window, Drag, ID, Find Route, Copy Lat Lon, Measure Distance, Measure Area,
+// Map tools (Window, Drag, ID, Find Route, Coordinates, Measure Distance, Measure Area,
 // Drive-Time Area) stay on after each use.  Window tools (Find Street, Find Intersection, Find
 // Address ..., Go to Lat Lon, Manage Bookmarks, Manage Markups) stay open beside the map after
 // each Find / Go to / pick, ready for the next one.  Only one tool is on at a time.  Zoom, pan,
@@ -5762,7 +5789,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=127');
+    const m = await import('./testhooks.js?v=128');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

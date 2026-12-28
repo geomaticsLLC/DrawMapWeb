@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=130';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=130';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=130';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=130';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=130';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=131';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=131';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=131';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=131';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=131';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:07';
+const PUBLISHED = '20261228:07.1';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -51,12 +51,12 @@ const ui = {
   route: $('btnRoute'), multiStop: $('btnMultiStop'), driveTime: $('btnDriveTime'), rings: $('btnRings'),
   count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), whatsHere: $('btnWhatsHere'), near: $('btnNear'), select: $('btnSelect'), google: $('btnGoogle'), streetView: $('btnStreetView'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
-  overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewMap: $('overviewMap'),
+  overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewFold: $('overviewFold'), overviewMap: $('overviewMap'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=130', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=131', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2102,7 +2102,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=130', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=131', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2809,16 +2809,17 @@ function uprightAt(x, y, draw) {
 // box, moves the map at the same scale.  The gray bar moves the overview itself; double-click puts it back above the scale box.
 // Its place is kept as the distance from the lower right corner, so it follows the size of the window.
 const OVERVIEW_KEY = 'drawmap.overview', OVERVIEW_W = 110, OVERVIEW_H = 130, OVERVIEW_MIN_BOX = 7;      // CSS pixels.
-const overview = { on: true, gap: null, view: null, key: '', image: null, layer: -2, busy: false, asked: null, corners: [], drag: null, grip: null };
+const overview = { on: true, folded: false, fullH: 0, gap: null, view: null, key: '', image: null, layer: -2, busy: false, asked: null, corners: [], drag: null, grip: null };
 try {
   const s = JSON.parse(localStorage.getItem(OVERVIEW_KEY) || '{}');
   overview.on = s.off !== true;
+  overview.folded = s.folded === true;
   if (s.gap && Number.isFinite(s.gap.x) && Number.isFinite(s.gap.y)) overview.gap = s.gap;
 } catch { /* Shown, at its first place. */ }
 ui.overviewButton.setAttribute('aria-pressed', String(overview.on));
 
 function saveOverview() {
-  try { localStorage.setItem(OVERVIEW_KEY, JSON.stringify({ off: !overview.on, gap: overview.gap })); } catch { /* Not saved: it still works now. */ }
+  try { localStorage.setItem(OVERVIEW_KEY, JSON.stringify({ off: !overview.on, folded: overview.folded, gap: overview.gap })); } catch { /* Not saved: it still works now. */ }
 }
 
 ui.overviewButton.onclick = () => {
@@ -2828,6 +2829,16 @@ ui.overviewButton.onclick = () => {
   invalidate();
 };
 
+/** The arrow beside its title: only the title bar, or the whole overview again (as the legend's). */
+ui.overviewFold.onclick = () => {
+  overview.folded = !overview.folded;
+  saveOverview();
+  invalidate();
+  canvas.focus();
+};
+ui.overviewFold.onpointerdown = (e) => e.stopPropagation();         // Not a drag of the bar.
+ui.overviewFold.ondblclick = (e) => e.stopPropagation();
+
 /** Put the overview where it belongs and draw it: at each paint of the map. */
 function placeOverview() {
   const el = ui.overview, box = data.searchBox, areaW = W / dpr, areaH = H / dpr, pad = 4;
@@ -2835,15 +2846,19 @@ function placeOverview() {
   const w = (box.maxX - box.minX) * cos, h = box.maxY - box.minY;
   const k = Math.min((OVERVIEW_W - 2 * pad) / w, (OVERVIEW_H - 2 * pad) / h);
   const cw = Math.max(40, Math.round(w * k) + 2 * pad), ch = Math.max(40, Math.round(h * k) + 2 * pad);
-  el.hidden = !overview.on || areaW < 2 * cw || areaH < 2 * (ch + 12);         // Not in a window too small for it.
+  el.hidden = !overview.on || areaW < 2 * cw || areaH < 2 * (ch + 19);         // Not in a window too small for it.
   if (el.hidden) return;
   const c = ui.overviewMap, pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
   if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
   c.style.width = `${cw}px`;
   c.style.height = `${ch}px`;
+  ui.overviewBar.style.width = `${cw}px`;          // The same width when folded, so the arrow stays under the mouse.
+  el.classList.toggle('folded', overview.folded);
+  ui.overviewFold.setAttribute('aria-expanded', String(!overview.folded));
+  overview.fullH = ch + 19;                           // Open: with the title bar and the border.
   const eW = el.offsetWidth, eH = el.offsetHeight, zoomTop = ui.zoomLabel.offsetWidth ? ui.zoomLabel.offsetTop : areaH;
   const x = overview.gap ? areaW - eW - overview.gap.x : areaW - eW - 8;
-  const y = overview.gap ? areaH - eH - overview.gap.y : zoomTop - eH - 8;
+  const y = overview.gap ? areaH - overview.fullH - overview.gap.y : zoomTop - eH - 8;
   el.style.left = `${Math.max(0, Math.min(areaW - eW, x))}px`;
   el.style.top = `${Math.max(0, Math.min(areaH - eH, y))}px`;
 
@@ -2947,7 +2962,7 @@ ui.overviewBar.onpointermove = (e) => {
   g.x0 = NaN;                                        // It has moved.
   const areaW = W / dpr, areaH = H / dpr;
   const x = Math.max(0, Math.min(areaW - el.offsetWidth, e.clientX - g.x)), y = Math.max(0, Math.min(areaH - el.offsetHeight, e.clientY - g.y));
-  overview.gap = { x: Math.round(areaW - el.offsetWidth - x), y: Math.round(areaH - el.offsetHeight - y) };
+  overview.gap = { x: Math.round(areaW - el.offsetWidth - x), y: Math.round(areaH - overview.fullH - y) };          // Folded or open, its title bar stays there.
   invalidate();
 };
 ui.overviewBar.onpointerup = ui.overviewBar.onpointercancel = () => { if (overview.grip) { overview.grip = null; saveOverview(); } };
@@ -5947,7 +5962,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=130');
+    const m = await import('./testhooks.js?v=131');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

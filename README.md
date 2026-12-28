@@ -85,8 +85,8 @@ the same tools as the Windows DrawMap:
 - Area by polygon (**Tools ▾ → Measure ▸ → Area by polygon**): click the corners, then right-click to finish; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Overview map: a small map of the whole area above the scale box, with a red box around the part on the screen.
-  Click there, or drag the red box, to move the map; drag the gray bar along its top to move the overview
-  (double-click the bar to put it back). **Tools ▾ → Show ▸ → Overview map** hides or shows it.
+  Click there, or drag the red box, to move the map; the arrow beside its title hides or shows it, and
+  dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Overview map** hides or shows it.
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
   of number fields by a field if the configuration names them (for example parcels by zone with
   total acres; see below)

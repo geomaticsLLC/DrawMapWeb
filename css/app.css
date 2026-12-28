@@ -314,7 +314,12 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #rotateBox[hidden] { display: none; }
 #overview { position: absolute; z-index: 2; border: 1px solid #888; background: #fff; user-select: none; -webkit-user-select: none; }
 #overview[hidden] { display: none; }
-#overviewBar { height: 10px; line-height: 9px; font-size: 9px; letter-spacing: 2px; text-align: center; overflow: hidden; color: #666; background: #d6d6d6; border-bottom: 1px solid #888; cursor: move; touch-action: none; }
+#overviewBar { display: flex; align-items: center; height: 16px; font-size: 12px; line-height: 16px; overflow: hidden; color: #000; background: #e1e1e1; border-bottom: 1px solid #888; cursor: move; touch-action: none; }
+#overview.folded #overviewBar { border-bottom: 0; }
+#overview.folded #overviewMap { display: none; }
+#overviewFold { flex: none; width: 20px; height: 16px; padding: 0; border: 0; background: none; color: #444; font: 9px/16px "Segoe UI Symbol", system-ui, sans-serif; cursor: pointer; }
+#overviewFold::before { content: "\25BC"; }
+#overview.folded #overviewFold::before { content: "\25B6"; }
 #overviewMap { display: block; cursor: pointer; touch-action: none; }
 #btnRotate { font: inherit; padding: 2px 8px; background: #fff; border: 1px solid #888; border-radius: 3px; cursor: pointer; }
 #btnRotate[aria-pressed="true"] { background: #cce4f7; border-color: #3b84d6; }

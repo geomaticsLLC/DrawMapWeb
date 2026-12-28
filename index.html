@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261228:07">
+  <meta name="published" content="20261228:07.1">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=130">
+  <link rel="stylesheet" href="css/app.css?v=131">
   <!-- Ask for everything the page needs at once, not one thing after another: the scripts, and with ?data=<name> the list of files and the settings (used by js/sources.js). -->
-  <link rel="modulepreload" href="js/app.js?v=130">
-  <link rel="modulepreload" href="js/config.js?v=130">
-  <link rel="modulepreload" href="js/sources.js?v=130">
-  <link rel="modulepreload" href="js/geo.js?v=130">
-  <link rel="modulepreload" href="js/savemap.js?v=130">
-  <link rel="modulepreload" href="js/areatools.js?v=130">
-  <link rel="modulepreload" href="js/worker.js?v=130">
+  <link rel="modulepreload" href="js/app.js?v=131">
+  <link rel="modulepreload" href="js/config.js?v=131">
+  <link rel="modulepreload" href="js/sources.js?v=131">
+  <link rel="modulepreload" href="js/geo.js?v=131">
+  <link rel="modulepreload" href="js/savemap.js?v=131">
+  <link rel="modulepreload" href="js/areatools.js?v=131">
+  <link rel="modulepreload" href="js/worker.js?v=131">
   <script>
     (function () {
       var name = new URLSearchParams(location.search).get('data');
@@ -131,7 +131,7 @@
     </div>
     <!-- Overview map: the red box is the part of the map on the screen; the gray bar moves the overview itself. -->
     <div id="overview" hidden>
-      <div id="overviewBar" title="Drag this bar to move the overview; double-click it to put it back above the scale box">&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</div>
+      <div id="overviewBar" title="Drag this bar to move the overview; double-click it to put it back above the scale box"><button type="button" id="overviewFold" aria-expanded="true" aria-label="Overview" title="Hide or show the overview"></button><span>Overview</span></div>
       <canvas id="overviewMap" title="Overview: the red box is the part of the map on the screen; click or drag to move there"></canvas>
     </div>
     <div id="prompt" hidden></div>
@@ -365,6 +365,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=130"></script>
+  <script type="module" src="js/app.js?v=131"></script>
 </body>
 </html>

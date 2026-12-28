@@ -84,9 +84,9 @@ the same tools as the Windows DrawMap:
   Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone has it too: its Profile button is under End.
 - Area by polygon (**Tools ▾ → Measure ▸ → Area by polygon**): click the corners, then right-click to finish; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
-- Overview map: a small map of the whole area above the scale box, with a red box around the part on the screen.
+- Locator map: a small map of the whole area above the scale box, with a red box around the part on the screen.
   Click there, or drag the red box, to move the map; the arrow beside its title hides or shows it, and
-  dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Overview map** hides or shows it.
+  dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Locator map** hides or shows it.
 - Crashes by year (**Tools ▾ → Show ▸ → Crashes by year**): move a slider, or press **Play**, to show the crashes of one year at a
   time, with counts by injury for the view on the screen; a check box for each injury shows or hides it (see below)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals

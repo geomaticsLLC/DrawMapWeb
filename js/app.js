@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=129';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=129';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=129';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=129';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=129';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=130';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=130';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=130';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=130';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=130';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:06.1';
+const PUBLISHED = '20261228:07';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -51,11 +51,12 @@ const ui = {
   route: $('btnRoute'), multiStop: $('btnMultiStop'), driveTime: $('btnDriveTime'), rings: $('btnRings'),
   count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), whatsHere: $('btnWhatsHere'), near: $('btnNear'), select: $('btnSelect'), google: $('btnGoogle'), streetView: $('btnStreetView'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
+  overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewMap: $('overviewMap'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=129', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=130', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -475,7 +476,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.near.disabled = ui.select.disabled = !loaded;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
@@ -622,7 +623,7 @@ function paint() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = cssColor(background);
   ctx.fillRect(0, 0, W, H);
-  if (!data || W < 2 || H < 2) return;
+  if (!data || W < 2 || H < 2) { ui.overview.hidden = true; return; }
 
   // Start a new background drawing if the view has changed (not while dragging: the overscan
   // margin is shown meanwhile, and the map is redrawn when the button is released).
@@ -644,6 +645,7 @@ function paint() {
   const legendRight = drawLegend(R);
   drawScaleBar(scaleBarRect(R, legendRight), legendRight);
   drawNorthArrow(R);
+  placeOverview();
   drawMapTip();               // MapTips: on top of everything, upright.
 }
 
@@ -2100,7 +2102,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=129', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=130', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2801,6 +2803,155 @@ function uprightAt(x, y, draw) {
   draw();
   ctx.restore();
 }
+
+// ---- Show > Overview map (as DrawMapPC's MainForm.Overview.vb) ----
+// The whole map in a small box, north up, with a red box around the part on the screen.  A click there, or dragging the red
+// box, moves the map at the same scale.  The gray bar moves the overview itself; double-click puts it back above the scale box.
+// Its place is kept as the distance from the lower right corner, so it follows the size of the window.
+const OVERVIEW_KEY = 'drawmap.overview', OVERVIEW_W = 110, OVERVIEW_H = 130, OVERVIEW_MIN_BOX = 7;      // CSS pixels.
+const overview = { on: true, gap: null, view: null, key: '', image: null, layer: -2, busy: false, asked: null, corners: [], drag: null, grip: null };
+try {
+  const s = JSON.parse(localStorage.getItem(OVERVIEW_KEY) || '{}');
+  overview.on = s.off !== true;
+  if (s.gap && Number.isFinite(s.gap.x) && Number.isFinite(s.gap.y)) overview.gap = s.gap;
+} catch { /* Shown, at its first place. */ }
+ui.overviewButton.setAttribute('aria-pressed', String(overview.on));
+
+function saveOverview() {
+  try { localStorage.setItem(OVERVIEW_KEY, JSON.stringify({ off: !overview.on, gap: overview.gap })); } catch { /* Not saved: it still works now. */ }
+}
+
+ui.overviewButton.onclick = () => {
+  overview.on = !overview.on;
+  ui.overviewButton.setAttribute('aria-pressed', String(overview.on));
+  saveOverview();
+  invalidate();
+};
+
+/** Put the overview where it belongs and draw it: at each paint of the map. */
+function placeOverview() {
+  const el = ui.overview, box = data.searchBox, areaW = W / dpr, areaH = H / dpr, pad = 4;
+  const cos = Math.max(0.01, Math.cos((box.minY + box.maxY) / 2 * Math.PI / 180));
+  const w = (box.maxX - box.minX) * cos, h = box.maxY - box.minY;
+  const k = Math.min((OVERVIEW_W - 2 * pad) / w, (OVERVIEW_H - 2 * pad) / h);
+  const cw = Math.max(40, Math.round(w * k) + 2 * pad), ch = Math.max(40, Math.round(h * k) + 2 * pad);
+  el.hidden = !overview.on || areaW < 2 * cw || areaH < 2 * (ch + 12);         // Not in a window too small for it.
+  if (el.hidden) return;
+  const c = ui.overviewMap, pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+  c.style.width = `${cw}px`;
+  c.style.height = `${ch}px`;
+  const eW = el.offsetWidth, eH = el.offsetHeight, zoomTop = ui.zoomLabel.offsetWidth ? ui.zoomLabel.offsetTop : areaH;
+  const x = overview.gap ? areaW - eW - overview.gap.x : areaW - eW - 8;
+  const y = overview.gap ? areaH - eH - overview.gap.y : zoomTop - eH - 8;
+  el.style.left = `${Math.max(0, Math.min(areaW - eW, x))}px`;
+  el.style.top = `${Math.max(0, Math.min(areaH - eH, y))}px`;
+
+  const kd = k * dpr;
+  overview.view = { kx: kd * cos, ky: kd, ox: pw / 2 - (box.minX + box.maxX) / 2 * kd * cos, oy: ph / 2 + (box.minY + box.maxY) / 2 * kd, width: pw, height: ph };
+  askOverview();
+  // The part of the map on the screen.
+  const v = overview.view;
+  overview.corners = [[0, 0], [W, 0], [W, H], [0, H]].map(([sx, sy]) => {
+    const q = toFrame({ x: sx, y: sy }), ll = screenToLatLon({ x: q.x - dragOffset.x, y: q.y - dragOffset.y });
+    return { x: v.ox + ll.lon * v.kx, y: v.oy - ll.lat * v.ky };
+  });
+  drawOverview();
+}
+
+/** Its picture: asked for again when its size changes, and when another layer has come (that one may cover more ground). */
+async function askOverview() {
+  const v = overview.view, forData = data, key = [v.width, v.height, v.ox, v.oy, v.kx].join();
+  const ready = data.layers.filter((L) => !L.pending).length;
+  const a = overview.asked;
+  if (overview.busy || (a && a.data === data && a.key === key && a.ready === ready)) return;
+  const same = a && a.data === data && a.key === key;
+  if (a && a.data !== data) overview.image = null;            // Another folder's map.
+  overview.asked = { data, key, ready };
+  overview.busy = true;
+  try {
+    const res = await request('overview', { view: v, have: same ? overview.layer : -2 });
+    if (data === forData && res.bitmap) {
+      if (overview.image) overview.image.close();
+      overview.image = res.bitmap;
+      overview.layer = res.layerIndex;
+    }
+  } catch { /* Only the red box shows. */ }
+  overview.busy = false;
+  invalidate();
+}
+
+function drawOverview() {
+  const c = ui.overviewMap, g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  if (overview.image) g.drawImage(overview.image, 0, 0, c.width, c.height);
+  let pts = overview.corners;
+  if (pts.length !== 4) return;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), min = OVERVIEW_MIN_BOX * dpr;
+  const cx = (pts[0].x + pts[2].x) / 2, cy = (pts[0].y + pts[2].y) / 2;
+  if (Math.max(...xs) - Math.min(...xs) < min && Math.max(...ys) - Math.min(...ys) < min) {
+    pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: cx + a * min / 2, y: cy + b * min / 2 }));
+  }
+  if (overview.drag) pts = pts.map((p) => ({ x: p.x + overview.drag.x - cx, y: p.y + overview.drag.y - cy }));
+  if (!rotation) pts = pts.map((p) => ({ x: Math.max(dpr, Math.min(c.width - dpr, p.x)), y: Math.max(dpr, Math.min(c.height - dpr, p.y)) }));   // Its edges stay in sight when the screen shows more than the map.
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+  const whole = !rotation && pts[2].x - pts[0].x > c.width - 8 * dpr && pts[2].y - pts[0].y > c.height - 8 * dpr;      // The screen shows it all: only the outline.
+  g.fillStyle = 'rgba(255,0,0,0.16)';
+  if (!whole) g.fill();
+  g.strokeStyle = 'red';
+  g.lineWidth = 1.5 * dpr;
+  g.stroke();
+}
+
+function inOverview(e) {
+  const c = ui.overviewMap, r = c.getBoundingClientRect();
+  return { x: Math.max(0, Math.min(c.width, (e.clientX - r.left) * dpr)), y: Math.max(0, Math.min(c.height, (e.clientY - r.top) * dpr)) };
+}
+ui.overviewMap.onpointerdown = (e) => {
+  if (e.button !== 0 || !data) return;
+  e.preventDefault();
+  canvas.focus();
+  ui.overviewMap.setPointerCapture(e.pointerId);
+  overview.drag = inOverview(e);
+  drawOverview();
+};
+ui.overviewMap.onpointermove = (e) => {
+  if (!overview.drag) return;
+  overview.drag = inOverview(e);
+  drawOverview();
+};
+ui.overviewMap.onpointerup = (e) => {
+  if (!overview.drag) return;
+  const p = inOverview(e), v = overview.view;
+  overview.drag = null;
+  if (!data) return;
+  centerLon = (p.x - v.ox) / v.kx;
+  centerLat = (v.oy - p.y) / v.ky;
+  recordView();
+  invalidate();
+};
+ui.overviewMap.onpointercancel = () => { overview.drag = null; invalidate(); };
+
+ui.overviewBar.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  ui.overviewBar.setPointerCapture(e.pointerId);
+  overview.grip = { x: e.clientX - ui.overview.offsetLeft, y: e.clientY - ui.overview.offsetTop, x0: e.clientX, y0: e.clientY };
+};
+ui.overviewBar.onpointermove = (e) => {
+  const g = overview.grip, el = ui.overview;
+  if (!g || (g.x0 === e.clientX && g.y0 === e.clientY)) return;
+  g.x0 = NaN;                                        // It has moved.
+  const areaW = W / dpr, areaH = H / dpr;
+  const x = Math.max(0, Math.min(areaW - el.offsetWidth, e.clientX - g.x)), y = Math.max(0, Math.min(areaH - el.offsetHeight, e.clientY - g.y));
+  overview.gap = { x: Math.round(areaW - el.offsetWidth - x), y: Math.round(areaH - el.offsetHeight - y) };
+  invalidate();
+};
+ui.overviewBar.onpointerup = ui.overviewBar.onpointercancel = () => { if (overview.grip) { overview.grip = null; saveOverview(); } };
+ui.overviewBar.ondblclick = () => { overview.gap = null; saveOverview(); invalidate(); };
 
 function pointerAngle(p) { return Math.atan2(p.y - H / 2, p.x - W / 2); }
 
@@ -5796,7 +5947,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=129');
+    const m = await import('./testhooks.js?v=130');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

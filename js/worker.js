@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=129';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=129';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=129';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=130';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=130';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=130';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -38,6 +38,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'selectPart') selectPart(m);
     else if (m.type === 'selectTest') await selectTest(m);
     else if (m.type === 'render') render(m);
+    else if (m.type === 'overview') overview(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
     else if (m.type === 'mapTip') await mapTip(m);
@@ -254,7 +255,7 @@ async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
   const run = async () => {
     let helper = null;
     const read = (k) => (progress) => new Promise((resolve, reject) => {
-      if (!helper) { helper = new Worker(new URL('./worker.js?v=129', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=130', import.meta.url), { type: 'module' }); helpers.add(helper); }
       helper.onmessage = (e) => {
         try {
           if (e.data.type === 'part') progress(e.data.percent);
@@ -763,6 +764,64 @@ function render(m) {
   if (m.select && selection) drawSelection(canvas.getContext('2d'), m.view);
   const bitmap = canvas.transferToImageBitmap();
   self.postMessage({ type: 'rendered', id: m.id, bitmap, ms: performance.now() - t0 }, [bitmap]);
+}
+
+// The overview map's picture, as in DrawMapPC: one layer, the polygon layer with the largest total area (the Maine towns), or
+// without polygons the line layer that reaches farthest.  Answers with no picture when it would be the one the page already has (m.have).
+function overview(m) {
+  const k = overviewLayer(), v = m.view;
+  if (k === m.have) { self.postMessage({ type: 'overview', id: m.id, layerIndex: k, bitmap: null }); return; }
+  const canvas = new OffscreenCanvas(v.width, v.height);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, v.width, v.height);
+  if (k >= 0) {
+    const L = layers[k], land = [228, 232, 214], gray = [128, 128, 128];
+    drawLines(ctx, L, v, L.isPolygon ? 2.5 : 1, gray);
+    if (L.isPolygon) {                  // The fill covers the edges between the polygons: only the outer edge stays gray.
+      fillPolygons(ctx, L, v, land, 1);
+      drawLines(ctx, L, v, 1, land);
+    }
+  }
+  const bitmap = canvas.transferToImageBitmap();
+  self.postMessage({ type: 'overview', id: m.id, layerIndex: k, bitmap }, [bitmap]);
+}
+
+function overviewLayer() {
+  for (const polygons of [true, false]) {
+    let best = -1, bestSize = 0;
+    layers.forEach((L, k) => {
+      if (!L.isLine || !!L.isPolygon !== polygons || !L.featRec.length) return;
+      if (L.overviewSize === undefined) L.overviewSize = polygons ? polygonArea(L) : boxArea(L);
+      if (best < 0 || L.overviewSize > bestSize) { best = k; bestSize = L.overviewSize; }
+    });
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+/** The total area of a polygon layer in square degrees (holes run the other way, so they are taken off). */
+function polygonArea(L) {
+  const c = L.coords, ps = L.partStart, fp = L.featPart;
+  let sum = 0;
+  for (let f = 0; f < L.featRec.length; f++) {
+    let a = 0;
+    for (let p = fp[f]; p < fp[f + 1]; p++) {
+      const s = 2 * ps[p], e = 2 * ps[p + 1], x0 = c[s], y0 = c[s + 1];
+      for (let i = s + 2; i < e; i += 2) a += (c[i - 2] - x0) * (c[i + 1] - y0) - (c[i] - x0) * (c[i - 1] - y0);
+    }
+    sum += Math.abs(a) / 2;
+  }
+  return sum;
+}
+
+function boxArea(L) {
+  const b = L.featBox;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (let i = 0; i < b.length; i += 4) {
+    x1 = Math.min(x1, b[i]); y1 = Math.min(y1, b[i + 1]); x2 = Math.max(x2, b[i + 2]); y2 = Math.max(y2, b[i + 3]);
+  }
+  return (x2 - x1) * (y2 - y1);
 }
 
 let pickOrder = [];      // The layers as last drawn, top one first: findNearest gives a tie to the layer on top.

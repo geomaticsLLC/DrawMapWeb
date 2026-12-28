@@ -81,7 +81,8 @@ the same tools as the Windows DrawMap:
   lowest and highest point, the climb, the descent and the steepest slope (over 20 ft or more).
   Moving the mouse over the chart shows the height there and a red dot on the map line; where the
   same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
-  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone has it too: its Profile button is under End.
+  Save CSV downloads the points (distance, elevation, Lat, Lon). Profile works even when the contour
+  layer is turned off in the legend, or not drawn at this scale. DrawMapPhone has it too: its Profile button is under End.
 - Area by polygon (**Tools ▾ → Measure ▸ → Area by polygon**): click the corners, then right-click to finish; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Locator map: a small map of the whole area above the scale box, with a red box around the part on the screen.
@@ -103,8 +104,8 @@ the same tools as the Windows DrawMap:
   to paste into Find ▸ Lat-Lon or Google Maps. The tool stays on for the next click; Esc, Cancel or another tool ends it.
 - Elevation (**Tools ▾ → Show ▸ → Elevation**): with a contour layer (one with `LAYERn_INDEX_FIELD`), click
   spots on the map and the Elevation window lists the height of each, for example `about 41.3 ft (between the 40
-  and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
-  they are drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
+  and 42 ft contours)`. The height is worked out from the nearest contours around the spot, even when
+  the contour layer is turned off in the legend, or not drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
   says `near` that value, and outside the contours `not known`. The whole list, every
   point clicked, is on the clipboard, with a blank line between points. Cancel or Esc ends it.
   DrawMapPhone shows the height at the top of the map.
@@ -154,7 +155,7 @@ the same tools as the Windows DrawMap:
 - the map view is remembered: the next visit opens on the area shown when the page was closed
   (Full Extent shows the whole map)
 
-The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
+The toolbar has Full, Window, Drag, + and − (zoom), the pan buttons, Prev, Next,
 **Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
 
 1. Shortcuts…, Settings… ▸
@@ -200,7 +201,7 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 | `+` or `=` | Zoom In |
 | `-` | Zoom Out |
 | Arrow keys | Pan left, right, up, down |
-| `P` / `N` | &lt;Prev / Next&gt; |
+| `P` / `N` | Prev / Next |
 | `W` | Window |
 | `D` | Drag |
 | `I` | ID |
@@ -703,7 +704,7 @@ Check **Mark the center of the map with a dot** to point out the spot, then **Co
 Use **Tools ▾ → Bookmarks…** to save a map view under a name and go back to it later. All versions have it.
 
 - **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view. **Mark Here** saves the view under the next number and marks the center of the map with that number.
-- Click a name in the list to zoom to that view. You can go back with **&lt;Prev**.
+- Click a name in the list to zoom to that view. You can go back with **Prev**.
 - To delete a bookmark, click its name, then **Delete**, and answer OK (Windows: Yes). On the phone, tap the **✕** next to its name, then **Delete?**.
 
 Bookmarks are kept between sessions:
@@ -719,7 +720,7 @@ Bookmarks are kept between sessions:
 
 - **New…** asks for **Point** or **Line** and the text. Then click the map: a point is one click; a line is a click for each of its points, then a right-click to finish. Esc cancels. The latitude and longitude of the points and the map scale on the screen are saved with it.
 - Every markup is drawn on the map in magenta, with its text beside the point or the middle of the line.
-- Click a markup in the list to center the map on it at the scale it was made at. You can go back with **&lt;Prev**.
+- Click a markup in the list to center the map on it at the scale it was made at. You can go back with **Prev**.
 - **Delete** removes the markup picked in the list, after you answer OK (Windows: Yes).
 
 | Version | Where markups are kept |

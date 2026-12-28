@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261228:14">
+  <meta name="published" content="20261228:15">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=137">
+  <link rel="stylesheet" href="css/app.css?v=138">
   <!-- Ask for everything the page needs at once, not one thing after another: the scripts, and with ?data=<name> the list of files and the settings (used by js/sources.js). -->
-  <link rel="modulepreload" href="js/app.js?v=137">
-  <link rel="modulepreload" href="js/config.js?v=137">
-  <link rel="modulepreload" href="js/sources.js?v=137">
-  <link rel="modulepreload" href="js/geo.js?v=137">
-  <link rel="modulepreload" href="js/savemap.js?v=137">
-  <link rel="modulepreload" href="js/areatools.js?v=137">
-  <link rel="modulepreload" href="js/worker.js?v=137">
+  <link rel="modulepreload" href="js/app.js?v=138">
+  <link rel="modulepreload" href="js/config.js?v=138">
+  <link rel="modulepreload" href="js/sources.js?v=138">
+  <link rel="modulepreload" href="js/geo.js?v=138">
+  <link rel="modulepreload" href="js/savemap.js?v=138">
+  <link rel="modulepreload" href="js/areatools.js?v=138">
+  <link rel="modulepreload" href="js/worker.js?v=138">
   <script>
     (function () {
       var name = new URLSearchParams(location.search).get('data');
@@ -31,25 +31,19 @@
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
    <div class="tbrow">
-    <button id="btnFull" title="Show the whole search box again (original map)" disabled>Full Extent</button>
-    <span class="sep"></span>
-    <button id="btnZoomIn" title="Double the map scale" disabled>Zoom In</button>
-    <span class="sep"></span>
-    <button id="btnZoomOut" title="Halve the map scale" disabled>Zoom Out</button>
-    <span class="sep"></span>
+    <!-- As DrawMapPC's toolbar: joined buttons in one white box. -->
+    <div class="btnRow">
+    <button id="btnFull" title="Full Extent: show the whole search box again (original map)" disabled>Full</button>
+    <button id="btnZoomWindow" class="toggle" aria-pressed="false" title="Zoom to a window: left-click one corner, then right-click the opposite corner" disabled>Window</button>
+    <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
+    <button id="btnZoomIn" class="icon" aria-label="Zoom in" title="Zoom in: double the map scale" disabled>+</button>
+    <button id="btnZoomOut" class="icon" aria-label="Zoom out" title="Zoom out: halve the map scale" disabled>&minus;</button>
     <button data-pan="-1,0" title="Move the view to the left (west)" disabled>&#9664; L</button>
     <button data-pan="1,0" title="Move the view to the right (east)" disabled>R &#9654;</button>
     <button data-pan="0,1" title="Move the view up (north)" disabled>U &#9650;</button>
     <button data-pan="0,-1" title="Move the view down (south)" disabled>&#9660; D</button>
-    <span class="sep"></span>
-    <button class="spacer" type="button" tabindex="-1" aria-hidden="true" disabled></button>
-    <button id="btnPrev" title="Show the previous map view again" disabled>&lt;Prev</button>
-    <button id="btnNext" title="Go forward again to the view shown before &lt;Prev" disabled>Next&gt;</button>
-    <span class="sep"></span>
-    <button id="btnZoomWindow" class="toggle" aria-pressed="false" title="Zoom to a window: left-click one corner, then right-click the opposite corner" disabled>Window</button>
-    <span class="sep"></span>
-    <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
-    <span class="sep"></span>
+    <button id="btnPrev" title="Show the previous map view again" disabled>&#9664; Prev</button>
+    <button id="btnNext" title="Go forward again to the view shown before Prev" disabled>Next &#9654;</button>
     <!-- Tools: the list of DrawMapPC: Shortcuts..., Settings... >, | ID, Measure >, | Find >, Show >, Route >, | Bookmarks..., Markups..., | Save or Print Map..., Share this view....  The MapTips items are added by app.js.  The Find items are added by app.js. -->
     <span class="menuWrap" id="toolsWrap">
       <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="Settings, ID, Measure, Find, Show (with Google), Route, Bookmarks, Markups, Save or Print Map and Share this view" disabled>Tools &#9662;</button>
@@ -123,8 +117,11 @@
         <button id="btnShare" class="menuItem" role="menuitem" title="Copy a web link that opens the map at the place, scale and layers now on the screen" disabled>Share this view&hellip;</button>
       </div>
     </span>
+    </div>
     <span class="spring"></span>
+    <div class="btnRow">
     <button id="btnOpen" title="Open the folder with DrawMap_LinesAndPoints.cfg and the Shape files">Open Folder&hellip;</button>
+    </div>
    </div>
   </div>
 
@@ -403,6 +400,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=137"></script>
+  <script type="module" src="js/app.js?v=138"></script>
 </body>
 </html>

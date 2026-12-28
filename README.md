@@ -319,7 +319,7 @@ Firefox and Safari work too, but they can't remember the folder, so you choose i
 | Version (key `V`, in the status bar) | The date and hour the release was published, for example `20261220:08` (`YYYYMMDD:HH`); a second release in the same hour ends in `.1`, the next in `.2`. The Windows version shows the date and hour the program was built, for example `20261220:08`, which changes with every compile that has a change (`.1`, `.2` in the same hour). |
 
 All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
-`DIAMOND`, `CROSS` or `STAR` for points), size and color,
+`DIAMOND`, `CROSS`, `STAR` or `X` for points), size and color,
 `MAP_BACKGROUND_COLOR`, and `LOWER_LEFT_LAT_LON` / `UPPER_RIGHT_LAT_LON` (leave both out to
 draw the whole files).
 

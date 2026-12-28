@@ -17,7 +17,7 @@ the same tools as the Windows DrawMap:
   (holes left out), not read from the .DBF file
 - MapTips: rest the mouse on a road or point, or inside an area such as a flood zone, of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
-  **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
+  **Tools ▾ → Show ▸ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
 - What's Here (**Tools ▾ → Show ▸ → What's Here**): click a spot on the map and a small window lists what is there: the
   latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
@@ -88,7 +88,8 @@ the same tools as the Windows DrawMap:
   Click there, or drag the red box, to move the map; the arrow beside its title hides or shows it, and
   dragging its gray title bar moves it (double-click the bar to put it back). **Tools ▾ → Show ▸ → Locator map** hides or shows it.
 - Crashes by year (**Tools ▾ → Show ▸ → Crashes by year**): move a slider, or press **Play**, to show the crashes of one year at a
-  time, with counts by injury for the view on the screen; a check box for each injury shows or hides it (see below)
+  time, with counts by injury for the view on the screen; a check box for each injury shows or hides it, and days of the week
+  and a range of hours can be chosen (see below)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
   of number fields by a field if the configuration names them (for example parcels by zone with
   total acres; see below)
@@ -154,14 +155,21 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 1. Shortcuts…
 2. ID, Measure ▸
 3. Find ▸, Show ▸, Route ▸
-4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…, Save or Print Map…, Share this view…
+4. Bookmarks…, Markups…, Save or Print Map…, Share this view…
 
 **Measure ▸** holds Distance and Area by polygon.
 
 **Find ▸** has Within a distance and Select by attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
-**Show ▸** has three groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
-time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
+**Show ▸** has four groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
+time limit and Area by time rings (the two time areas need a road network); and Counts within a box, with Crashes by year when a layer
+has `LAYERn_YEAR_FIELD`. A fourth group has Locator map, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`) and Legend ▸ (Windows and
+web).
+
+**Legend ▸** opens a window with a check box for every layer, by its number and name, and **All On**, **All Off** and **Close**. It stays
+open while you check and uncheck layers. Unchecking a layer takes it out of the legend and off the map at once; checking it puts it back
+at its place in the legend, shown or not as its own check box in the legend says. The choice is kept for the next start: in Windows
+in `DrawMap_Layers.txt` in `WORKING_FOLDER`, on the web in this browser. A shared link opens with every layer in the legend.
 
 A tool that stays on (Start-Stop, Multi-Stop, Distance, Area by polygon, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
@@ -235,11 +243,12 @@ those. The sea level scenarios are plain water heights on land surveys from 2006
 river flooding, and no single hurricane floods the whole area shown. The shapes were simplified for this map (lines moved up to about 10 feet
 for sea level and 25 feet for surge, and areas under about 0.1 and 0.2 acre left out), so a blank place does not mean no risk.
 
-The crash layer (LAYER4, Maine_Crashes) has an X for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
+The crash layer (LAYER4, Maine_Crashes) has an X for each of the 168,106 crashes reported to the police from 2021 to 2025, colored
 by the worst injury, and drawn at 5,000 feet to the inch or closer. Of several crashes at one spot the worst is on top, and ID and
 the MapTip show that one with the number of crashes there. Source: MaineDOT Crash Locations - 5 Years. The daily traffic layer
 (LAYER6, Maine_Daily_Traffic) colors the public roads by the average number of vehicles a day over the year (factored AADT).
-Source: MaineDOT Public Roads; lines simplified by up to 1 meter. Both were downloaded on December 25, 2026, and start turned off.
+Source: MaineDOT Public Roads; lines simplified by up to 1 meter. The crashes were downloaded on December 28, 2026, and the traffic on
+December 25, 2026; both start turned off.
 
 A crash's position comes from the road and mileage in its record, so an X can be a little off. More crashes on a road does not by
 itself mean it is more dangerous: busy roads have more. The traffic numbers are yearly averages, and many may be estimates rather than
@@ -542,7 +551,7 @@ The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
   as big.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
-- **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+- **Tools ▾ → Show ▸ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
   **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
 - The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
   (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local
@@ -578,22 +587,28 @@ choice in the legend is kept from then on. The default is `F`.
 
 ```
 LAYER4_YEAR_FIELD=DATE
+LAYER4_HOUR_FIELD=TIME
 LAYER4_YEAR_LABEL=Crashes
 ```
 
 | Setting | Meaning |
 |---|---|
 | `LAYERn_YEAR_FIELD` | The DBF field with the date or year of each point, such as `2023-05-14`, `20230514`, `5/14/2023` or `2023`. The first layer that has it gets the menu entry. |
+| `LAYERn_HOUR_FIELD` | The DBF field with the time of day, such as `15:20`, `3:20 PM` or `15` (the hour). Without it the panel has no hours. |
 | `LAYERn_YEAR_LABEL` | The word in the menu entry: `Crashes` gives Crashes by year. Without it the Shape file's name is used. |
 
 - Drag the slider, or use **<** and **>**, to show all years or one of them. **Play** steps through the years, two seconds each,
   until **Pause**. The layer is turned on if it was off.
 - The panel gives the number of points in the view on the screen, and of each value or range of `COLOR_FIELD`. Uncheck one to
   hide it; **All** checks or unchecks them all.
+- **Days** (when `YEAR_FIELD` holds whole dates): a check box for each day of the week, and **All**, **Weekdays** and **Weekends**.
+- **Hours** (with `HOUR_FIELD`): 3 PM to 6 PM shows 3:00 to 5:59 PM; **All day** goes back to all of them. A range can run past
+  midnight: the hours after midnight count with the day before, so Fri with 9 PM to 2 AM is Friday night.
+- The legend gives the year, days and hours shown at the layer's name.
 - ID, MapTips, Counts within a box and the page of Save or Print Map leave out what is not shown. Within a distance and Select by
-  attribute still search every year. **Cancel** or Esc shows everything again.
+  attribute still search everything. **Cancel** or Esc shows everything again.
 - While the panel is open the symbols on the map are as large as in the legend (`LEGEND_SIZE_MM`, below).
-- The Windows version writes the years to a small file, `<shape name>.years`, beside the Shape file the first time Crashes by year
+- The Windows version writes the years, days and hours to a small file, `<shape name>.years`, beside the Shape file the first time Crashes by year
   is opened there. Copy it to the web data folder with the Shape files; without it the whole .DBF file is downloaded instead.
 
 ### Symbols of a point layer

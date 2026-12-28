@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=133';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=133';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=133';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=134';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=134';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=134';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -258,7 +258,7 @@ async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
   const run = async () => {
     let helper = null;
     const read = (k) => (progress) => new Promise((resolve, reject) => {
-      if (!helper) { helper = new Worker(new URL('./worker.js?v=133', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=134', import.meta.url), { type: 'module' }); helpers.add(helper); }
       helper.onmessage = (e) => {
         try {
           if (e.data.type === 'part') progress(e.data.percent);
@@ -671,25 +671,29 @@ async function colorTexts(L, lc) {
   return small ? small.texts : fieldTexts(src, hd, field, featOf, n);
 }
 
-/** One field of every feature, read from the whole .DBF file.  featOf: the feature of each record (-1 = none), n features. */
-async function fieldTexts(src, hd, field, featOf, n) {
+/** One field of every feature, read from the whole .DBF file.  featOf: the feature of each record (-1 = none), n features.
+ *  field2, texts2: a second field to read on the way, and the array for its texts. */
+async function fieldTexts(src, hd, field, featOf, n, field2 = null, texts2 = null) {
   const texts = new Array(n).fill(null);
+  const text = (buf, o, f) => hd.decoder.decode(buf.subarray(o + f.offset, o + f.offset + f.length)).replace(/\0/g, '').trim();
   const reader = new SequentialReader(src, hd.headerLength);
   for (let r = 1; r <= hd.numRecords; r++) {
     if (!(await reader.ensure(hd.recordLength))) break;
     const buf = reader.buf, o = reader.off;
     reader.off += hd.recordLength;
     if (featOf[r] < 0 || buf[o] === 0x2a) continue;      // Not loaded, or marked deleted.
-    texts[featOf[r]] = hd.decoder.decode(buf.subarray(o + field.offset, o + field.offset + field.length)).replace(/\0/g, '').trim();
+    texts[featOf[r]] = text(buf, o, field);
+    if (field2) texts2[featOf[r]] = text(buf, o, field2);
   }
   return texts;
 }
 
 // ======================================================================================
 // Show > ... by year (LAYERn_YEAR_FIELD; as DrawMapPC's MainForm.Years.vb): L.years holds the year of each point (0 = none).
-// While the panel is open, L.year is the year shown (0 = all) and L.clsOff the types (L.cls) that are unchecked; the points
-// left out are not drawn, and ID, MapTips and Counts within a box skip them.
-const leftOut = (L, i) => (!!L.clsOff && !!L.cls && !!L.clsOff[L.cls[i]]) || (!!L.year && L.years[i] !== L.year);
+// L.times holds the day of the week and hour of each: day * 25 + hour (day 1 = Sunday to 7, 0 = not known; hour 24 = not known).
+// While the panel is open, L.year is the year shown (0 = all), L.clsOff the types (L.cls) that are unchecked and L.timeOff the
+// days and hours (by L.times) not shown; the points left out are not drawn, and ID, MapTips and Counts within a box skip them.
+const leftOut = (L, i) => (!!L.clsOff && !!L.cls && !!L.clsOff[L.cls[i]]) || (!!L.year && L.years[i] !== L.year) || (!!L.timeOff && !!L.timeOff[L.times[i]]);
 
 /** The year in a date: 2023-05-14, 20230514, 5/14/2023, 2023 (0 = none). */
 function yearIn(text) {
@@ -701,7 +705,30 @@ function yearIn(text) {
   return 0;
 }
 
-/** Read the years once, from the small .years file DrawMapPC writes, or from the .DBF; answers the years and how many points each has. */
+/** The day of the week of a date (1 = Sunday to 7 = Saturday, 0 = not a whole date): 2023-05-14, 20230514, 5/14/2023 (month first). */
+function weekdayIn(text) {
+  const t = text || '';
+  let g = /^\s*(\d{4})(\d\d)(\d\d)(?!\d)/.exec(t) || /^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(t);
+  if (!g) { const u = /^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)/.exec(t); if (u) g = [u[0], u[3], u[1], u[2]]; }
+  if (!g) return 0;
+  const y = +g[1], m = +g[2], d = +g[3], date = new Date(Date.UTC(y, m - 1, d));
+  return y >= 1900 && y <= 2099 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date.getUTCDay() + 1 : 0;
+}
+
+/** The hour in a time of day (24 = none): 15:20, 15:20:00, 3:20 PM (also after a date), 1520, or only the hour, 15 or 3 PM. */
+function hourIn(text) {
+  const t = text || '';
+  const g = /(?<!\d)(\d{1,2}):[0-5]\d(?::[0-5]\d)?(?:\.\d+)?\s*([ap]m)?/i.exec(t) || /^\s*(\d{1,2})(?:\.0*)?\s*([ap]m)?\s*$/i.exec(t) || /^\s*(\d\d)[0-5]\d\s*$/.exec(t);
+  if (!g) return 24;
+  let h = +g[1];
+  if (g[2]) {
+    if (h < 1 || h > 12) return 24;
+    h = (h % 12) + (/p/i.test(g[2]) ? 12 : 0);
+  }
+  return h > 23 ? 24 : h;
+}
+
+/** Read the years, days and hours once, from the small .years file DrawMapPC writes, or from the .DBF; answers the years. */
 async function yearOpen(m) {
   const L = layers[m.layerIndex];
   if (!L.years) {
@@ -713,42 +740,65 @@ async function yearOpen(m) {
     if (!field) throw new Error(`The .DBF file has no field "${m.field}" (${L.name}_YEAR_FIELD).`);
     const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
     for (let i = 0; i < n; i++) if (L.rec[i] <= hd.numRecords) featOf[L.rec[i]] = i;
-    const small = m.file ? await readLabelsFile(m.file, hd.numRecords, L.dbf.size, [m.field], featOf, n, 'DMYEARS1') : null;
-    const known = new Map();
-    L.years = Uint16Array.from(small ? small.texts : await fieldTexts(src, hd, field, featOf, n), (t) => {
-      let y = known.get(t);
-      if (y === undefined) known.set(t, (y = yearIn(t)));
-      return y;
+    const hourField = m.hourField ? hd.fields.find((x) => x.name.toUpperCase() === m.hourField.toUpperCase()) : null;
+    if (m.hourField && !hourField) throw new Error(`The .DBF file has no field "${m.hourField}" (${L.name}_HOUR_FIELD).`);
+    const readSmall = (fields, magic) => (m.file ? readLabelsFile(m.file, hd.numRecords, L.dbf.size, fields, featOf, n, magic) : null);
+    // DMYEARS2: "year weekday hour", e.g. "2023 6 21".  DMYEARS1, from an older DrawMapPC: only the year.
+    const small = await readSmall(m.hourField ? [m.field, m.hourField] : [m.field], 'DMYEARS2');
+    const old = small || m.hourField ? null : await readSmall([m.field], 'DMYEARS1');
+    const hourTexts = hourField && !small ? new Array(n).fill(null) : null;
+    const texts = small ? small.texts : old ? old.texts : await fieldTexts(src, hd, field, featOf, n, hourField, hourTexts);
+    const once = (read) => {                                 // Each different text is looked at once.
+      const known = new Map();
+      return (t) => {
+        let v = known.get(t);
+        if (v === undefined) known.set(t, (v = read(t)));
+        return v;
+      };
+    };
+    const parts = once((t) => {
+      if (!small) return [yearIn(t), weekdayIn(t), 24];
+      const [y, d, h] = (t || '0 0 24').split(' ').map(Number);
+      return [y, d, h];
     });
-    L.yearSource = small ? 'years file' : 'dbf';
+    const hourOf = once(hourIn);
+    const years = new Uint16Array(n), times = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const [y, d, h] = parts(texts[i]);
+      years[i] = y;
+      times[i] = d * 25 + (hourTexts ? hourOf(hourTexts[i]) : h);
+    }
+    L.times = times;
+    L.years = years;
+    L.yearSource = small || old ? 'years file' : 'dbf';
   }
-  const count = new Map();
-  for (const y of L.years) count.set(y, (count.get(y) || 0) + 1);
-  const list = [...count.keys()].filter((y) => y > 0).sort((a, b) => a - b);
-  self.postMessage({ type: 'yearOpenResult', id: m.id, list, totals: [L.years.length, ...list.map((y) => count.get(y))], source: L.yearSource });
+  const list = [...new Set(L.years)].filter((y) => y > 0).sort((a, b) => a - b);
+  self.postMessage({ type: 'yearOpenResult', id: m.id, list, hasDays: L.times.some((t) => t >= 25), source: L.yearSource });
 }
 
 function yearShow(m) {
   const L = layers[m.layerIndex];
   L.year = m.year;
   L.clsOff = m.off;
+  L.timeOff = m.timeOff;
   self.postMessage({ type: 'yearShowResult', id: m.id });
 }
 
-/** The points of the year in the view on the screen (m.W x m.H, turned m.rot degrees clockwise): all, those drawn, and each type. */
+/** The points of the year, days and hours in the view on the screen (m.W x m.H, turned m.rot degrees clockwise): all, those drawn, and each type; and on the whole map. */
 function yearCount(m) {
   const L = layers[m.layerIndex], v = m.view, xy = L.xy, counts = new Array(256).fill(0);
   const a = (m.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), W2 = m.W / 2, H2 = m.H / 2;
-  let total = 0, shown = 0;
+  let whole = 0, total = 0, shown = 0;
   for (let i = 0; i < L.rec.length; i++) {
-    if (L.year && L.years[i] !== L.year) continue;
+    if ((L.year && L.years[i] !== L.year) || (L.timeOff && L.timeOff[L.times[i]])) continue;
+    whole++;
     const x = v.ox + xy[2 * i] * v.kx - W2, y = v.oy - xy[2 * i + 1] * v.ky - H2;
     if (Math.abs(x * c - y * s) >= W2 || Math.abs(x * s + y * c) >= H2) continue;
     total++;
     if (!leftOut(L, i)) shown++;
     if (L.cls) counts[L.cls[i]]++;
   }
-  self.postMessage({ type: 'yearCountResult', id: m.id, total, shown, counts });
+  self.postMessage({ type: 'yearCountResult', id: m.id, whole, total, shown, counts });
 }
 
 /** The Web Mercator box that encloses a Lat/Lon box (its edges stay straight), plus 1 m. */
@@ -1499,7 +1549,7 @@ function stampPoints(ctx, L, v, dot, color, shape) {
   const xy = L.xy, count = xy.length / 2;
   const maxQx = w * SUB + lim, maxQy = h * SUB + lim;
 
-  const order = L.drawOrder, some = !!(L.year || L.clsOff);
+  const order = L.drawOrder, some = !!(L.year || L.clsOff || L.timeOff);
   let shownClass = -1;
   for (let p = 0; p < count; p++) {
     const i = order ? order[p] : p;

@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=133';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=133';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=133';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=133';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=133';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=134';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=134';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=134';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=134';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=134';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:08.1';
+const PUBLISHED = '20261228:09';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -53,11 +53,12 @@ const ui = {
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewFold: $('overviewFold'), overviewMap: $('overviewMap'),
   years: $('btnYears'),
+  legendList: $('btnLegendList'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=133', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=134', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -322,7 +323,8 @@ async function loadLayers(c) {
   loadLayerVisibility();
   if (link) showShareLayers(link);
   setupLookup();
-  setupMapTips();                   // MapTips: the switches and Tools > MapTips.
+  setupMapTips();                   // MapTips: the switches and Show > MapTips.
+  setupLegendList();                // Show > Legend: the layers in the legend.
   setupYears();                     // Show > ... by year.
   showFullExtent();
   if (!link || !showShareView(link)) restoreLastView();
@@ -479,7 +481,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.years, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.years, ui.legendList, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.near.disabled = ui.select.disabled = !loaded;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
@@ -530,7 +532,7 @@ function currentView(margin, shift) {
     kx, ky: mapScale,
     ox: offsetX - box.minX * kx + margin + shift.x,
     oy: offsetY + box.maxY * mapScale + margin + shift.y,
-    width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((v, k) => (v ? (uncolored.has(k) ? 2 : 1) : 0)).join(''), labels: labelsVersion,
+    width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((_, k) => (isLayerVisible(k) ? (uncolored.has(k) ? 2 : 1) : 0)).join(''), labels: labelsVersion,
     select: selectFound ? selectFound.version : 0,      // Select by attribute: the marks are part of the map image.
     rot: rotation,                       // Street labels are kept upright on the turned map.
     years: years && years.ready && isLayerDrawn(years.k) ? years.version : 0,      // Show > ... by year: the year and the types shown (no new drawing while its layer is not on the map).
@@ -1295,9 +1297,11 @@ async function countInBox(box) {
 // ---- Show > Crashes by year (as DrawMapPC's MainForm.Years.vb) ----
 // For a point layer with LAYERn_YEAR_FIELD (LAYERn_YEAR_LABEL is the word in the menu entry): a panel with a slider that shows
 // one year at a time, or all; Play steps through them.  It gives the number of points in the view on the screen, and of each
-// type (COLOR_FIELD) with a check box: unchecked types are not drawn.  ID, MapTips and Counts within a box skip the points left
-// out.  Other tools can be used meanwhile.  Cancel or Esc shows everything again.
-let years = null;                       // The open panel: {k, ready, list, totals, year, off, types, version, timer, counted, busy}, or null.
+// type (COLOR_FIELD) with a check box: unchecked types are not drawn.  With a whole date in YEAR_FIELD there is a check box for
+// each day of the week, and with LAYERn_HOUR_FIELD a range of hours; a range that runs past midnight counts the hours after
+// midnight with the day before.  ID, MapTips and Counts within a box skip the points left out.  Other tools can be used
+// meanwhile.  Cancel or Esc shows everything again.
+let years = null;                       // The open panel: {k, ready, list, year, off, timeOff, timeText, types, days, version, timer, counted, busy}, or null.
 let yearsVersion = 0;
 const YEARS_PLAY_MS = 2000;
 
@@ -1314,7 +1318,7 @@ function setupYears() {
 
 async function openYears() {
   const k = yearsLayer(), lc = cfg.layers[k], panel = $('yearPanel'), slider = $('yearSlider');
-  const y = years = { k, ready: false, list: [], totals: [], year: 0, off: null, types: [], version: 0, timer: 0, counted: '', busy: false };
+  const y = years = { k, ready: false, list: [], year: 0, off: null, timeOff: null, timeText: '', types: [], days: makeYearDays(!!lc.hourField), version: 0, timer: 0, counted: '', busy: false };
   ui.years.setAttribute('aria-pressed', 'true');
   $('yearHead').textContent = yearsTitle(k);
   $('yearTitle').textContent = 'All years';
@@ -1331,10 +1335,11 @@ async function openYears() {
     panelPos.yearPanel = { x: m.left + 8, y: m.top + 8 };
   }
   placePanel(panel);
+  if (legendLeftOut.has(k)) setInLegend([k], true);
   if (!isLayerVisible(k)) toggleLayer(k);
   let res;
   try {
-    res = await request('yearOpen', { layerIndex: k, field: lc.yearField, file: lc.files.years });
+    res = await request('yearOpen', { layerIndex: k, field: lc.yearField, hourField: lc.hourField, file: lc.files.years });
   } catch (err) {
     if (years === y) $('yearInfo').textContent = 'The years could not be read: ' + err.message;
     return;
@@ -1342,7 +1347,6 @@ async function openYears() {
   if (years !== y) return;                          // Closed meanwhile.
   if (!res.list.length) { $('yearInfo').textContent = `No year was found in the field ${lc.yearField}.`; return; }
   y.list = res.list;
-  y.totals = res.totals;
   slider.max = y.list.length;
   // All and the years, each under its stop (some are left out when they would touch).
   const every = Math.max(1, Math.ceil(y.list.length / 7));
@@ -1354,6 +1358,8 @@ async function openYears() {
     return [s];
   }));
   makeYearTypes(y);
+  for (const b of [...y.days, ...document.querySelectorAll('#yearDayButtons button')]) b.disabled = !res.hasDays;      // Only a year in the field: no days.
+  for (const b of [$('yearFrom'), $('yearTo'), $('yearAllDay')]) b.disabled = false;
   for (const b of [slider, $('yearBack'), $('yearNext'), $('yearPlay')]) b.disabled = false;
   y.ready = true;
   y.version = ++yearsVersion;
@@ -1395,7 +1401,66 @@ function makeYearTypes(y) {
   for (const q of y.types) q.b.onchange = changed;
 }
 
-/** Draw the year of the slider and the checked types. */
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const hourName = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+
+/** The check boxes of the days, all checked, and the lists of hours, at all day; not to be used until the years are read. */
+function makeYearDays(hasHours) {
+  const boxes = DAY_NAMES.map((d) => {
+    const l = document.createElement('label'), b = document.createElement('input');
+    b.type = 'checkbox';
+    b.checked = true;
+    b.disabled = true;
+    b.onchange = yearTimeChanged;
+    l.append(b, d);
+    return { l, b };
+  });
+  $('yearDays').replaceChildren(...boxes.map((q) => q.l));
+  for (const s of [$('yearFrom'), $('yearTo')]) {
+    if (!s.options.length) for (let h = 0; h < 24; h++) s.add(new Option(hourName(h), h));
+    s.value = 0;
+  }
+  for (const b of document.querySelectorAll('#yearDayButtons button, #yearHours select, #yearHours button')) b.disabled = true;
+  $('yearHours').hidden = !hasHours;
+  return boxes.map((q) => q.b);
+}
+
+/** All, Weekdays, Weekends: check these days (0 = Sunday). */
+function setYearDays(days) {
+  if (!years || !years.ready) return;
+  years.days.forEach((b, i) => { b.checked = days.includes(i); });
+  yearTimeChanged();
+}
+
+/** A day or an hour was chosen: draw only the points in those. */
+function yearTimeChanged() {
+  const y = years;
+  if (!y || !y.ready) return;
+  const days = y.days.map((b) => b.checked), h0 = +$('yearFrom').value, h1 = +$('yearTo').value;
+  y.timeOff = timesOff(days, h0, h1);
+  y.timeText = days.every(Boolean) ? '' : days.some(Boolean) ? DAY_NAMES.filter((d, i) => days[i]).join(' ') : 'No day';
+  if (h0 !== h1 || (h0 > 0 && y.timeText)) y.timeText += `${y.timeText ? ', ' : ''}${hourName(h0)} - ${hourName(h1)}`;
+  showYears();
+}
+
+/**
+ * The days and hours to leave out, by day * 25 + hour as the worker's L.times (null = none): the hours from h0 up to h1 on the
+ * checked days (days[0] = Sunday).  When h1 is not after h0 the range runs past midnight, and its hours after midnight are those
+ * of the morning after a checked day.  The same hour twice is all 24 hours, from that hour on.  (As DrawMapPC's TimesOff.)
+ */
+function timesOff(days, h0, h1) {
+  const all = days.every(Boolean);
+  if (h0 === h1 && all) return null;
+  const off = new Array(256).fill(false), last = h1 || 24, overnight = last <= h0;
+  for (let day = 0; day <= 7; day++) {                       // 0 = not known: shown only with every day checked.
+    const today = day ? days[day - 1] : all, before = day ? days[(day + 5) % 7] : all;
+    for (let h = 0; h < 24; h++) off[day * 25 + h] = !(overnight ? (today && h >= h0) || (before && h < last) : today && h >= h0 && h < last);
+    off[day * 25 + 24] = !(today && h0 === h1);              // Hour not known: only with all 24 hours.
+  }
+  return off;
+}
+
+/** Draw the year of the slider, the checked types and the days and hours chosen. */
 function showYears() {
   const y = years;
   if (!y || !y.ready) return;
@@ -1404,7 +1469,7 @@ function showYears() {
   $('yearTitle').textContent = i === 0 ? 'All years' : y.year;
   $('yearSlider').setAttribute('aria-valuetext', $('yearTitle').textContent);
   y.version = ++yearsVersion;
-  request('yearShow', { layerIndex: y.k, year: y.year, off: y.off }).catch(() => {});      // The worker does it before the drawing asked for next.
+  request('yearShow', { layerIndex: y.k, year: y.year, off: y.off, timeOff: y.timeOff }).catch(() => {});      // The worker does it before the drawing asked for next.
   if (highlight && highlight.layerIndex === y.k) highlight = null;          // ID's crash may be left out now.
   hideMapTip();
   countYears();                                     // Asked for before the drawing, so the numbers come at once.
@@ -1438,7 +1503,7 @@ function closeYears() {
   years = null;
   $('yearPanel').hidden = true;
   ui.years.setAttribute('aria-pressed', 'false');
-  if (y.ready) request('yearShow', { layerIndex: y.k, year: 0, off: null }).catch(() => {});
+  if (y.ready) request('yearShow', { layerIndex: y.k, year: 0, off: null, timeOff: null }).catch(() => {});
   hideMapTip();
   invalidate();
 }
@@ -1457,12 +1522,16 @@ async function countYears() {
   if (years !== y || !r) return;
   if (y.version !== version) { countYears(); return; }             // Another year or type meanwhile.
   const n = (v) => v.toLocaleString();
-  $('yearInfo').textContent = `${r.shown === r.total ? '' : n(r.shown) + ' of '}${n(r.total)} in this view  (whole map: ${n(y.totals[+$('yearSlider').value])})`;
+  $('yearInfo').textContent = `${r.shown === r.total ? '' : n(r.shown) + ' of '}${n(r.total)} in this view  (whole map: ${n(r.whole)})`;
   for (const q of y.types) q.t.textContent = `${q.label}: ${n(r.counts[q.c])}`;
-  const lc = cfg.layers[y.k];
-  $('yearNote').textContent = !isLayerVisible(y.k) ? 'Its layer is off: check it in the legend to see them.'
+  const lc = cfg.layers[y.k], h0 = +$('yearFrom').value, h1 = +$('yearTo').value, first = y.days.findIndex((b) => b.checked);
+  $('yearNote').textContent = legendLeftOut.has(y.k) ? 'Its layer is off: check it in Show > Legend to see them.'
+    : !isLayerVisible(y.k) ? 'Its layer is off: check it in the legend to see them.'
     : lc.maxScale > 0 && currentFeetPerInch() > lc.maxScale ? `Zoom in to 1" = ${n(lc.maxScale)} ft or closer to see them on the map.`
-      : y.types.length && y.types.every((q) => !q.b.checked) ? 'No type is checked: check All, or the types to show.' : '';
+      : y.types.length && y.types.every((q) => !q.b.checked) ? 'No type is checked: check All, or the types to show.'
+        : first < 0 ? 'No day is checked: click All, or check the days to show.'
+          : y.timeOff && h1 > 0 && h1 <= h0 && y.days.some((b) => !b.checked)
+            ? `After midnight counts with the day before: ${DAY_NAMES[first]} ${hourName(h0)} to ${DAY_NAMES[(first + 1) % 7]} ${hourName(h1)}.` : '';
   invalidate();                                      // The view may have changed while they were counted.
 }
 
@@ -1735,7 +1804,7 @@ function drawLegend(R) {
   ctx.textBaseline = 'middle';
   const textH = 15 * dpr * LEGEND_FONT_SCALE;
   const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
-    if (composing && !composing.drawn[k]) return [];
+    if ((composing && !composing.drawn[k]) || legendLeftOut.has(k)) return [];      // legendLeftOut: unchecked in Show > Legend.
     const lc = cfg.layers[k];
     const size = legendDotPixels(k);
     const byYear = years && years.ready && years.k === k ? years : null;      // Show > ... by year: the year beside the name.
@@ -1749,6 +1818,7 @@ function drawLegend(R) {
     };
     if (!lc.colorField || (composing && uncolored.has(k))) return [row];
     const list = [{ ...row, label: `${row.label} (${lc.calcAcres ? 'acres' : lc.colorField})`, hasSymbol: false, h: textH * LEGEND_ROW_SCALE + 1 * dpr }];
+    if (byYear && byYear.timeText) list.push({ ...row, first: false, hasSymbol: false, note: true, label: byYear.timeText, h: list[0].h });       // The days and hours shown.
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
     list[0].canFold = !composing;                  // The arrow beside its name folds the list; the layer stays on the map.
     if (!composing && isLegendLayerFolded(k)) return list;
@@ -1814,7 +1884,7 @@ function drawLegend(R) {
     }
     ctx.fillStyle = r.color;
     ctx.strokeStyle = r.color;
-    if (!composing && visible && hasColors(r.k)) {              // Its color boxes turn its colors off and on.
+    if (!composing && visible && !r.note && hasColors(r.k)) {              // Its color boxes turn its colors off and on.
       const s = Math.min(sampleW, textH * LEGEND_ROW_SCALE) * 0.8;
       const bx = r.canFold ? Math.min(cx - s / 2, x0 + sx + sampleW - arrowW - s - 4 * dpr) : cx - s / 2;   // Clear of the fold arrow.
       legendColorRects.push(r.polygon || !r.hasSymbol ? { k: r.k, x: bx - 2 * dpr, y, w: s + 4 * dpr, h: r.h }
@@ -2299,7 +2369,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=133', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=134', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3459,6 +3529,7 @@ document.addEventListener('keydown', (e) => {
   else if (found) clearFound();
   else if (goTo) { goTo = null; invalidate(); }          // Lat, Lon dot.
   else if (years) closeYears();                          // Show > ... by year: all years again.
+  else if (!$('legendPanel').hidden) closeLegendList();  // Show > Legend: only its panel; the layers stay as they are.
   else return;
   e.preventDefault();
 });
@@ -3577,8 +3648,17 @@ ui.id.onclick = () => { closeToolsMenu(); if (data && !idBusy) setIdMode(!idMode
 ui.measure.onclick = () => toggleMeasure(false);
 ui.area.onclick = () => toggleMeasure(true);
 ui.count.onclick = () => { closeToolsMenu(); if (data) setCountMode(!countMode); };
+ui.legendList.onclick = () => { closeToolsMenu(); if (!$('legendPanel').hidden) closeLegendList(); else if (data) openLegendList(); };
+$('legendAllOn').onclick = () => setInLegend(cfg.layers.map((_, k) => k), true);
+$('legendAllOff').onclick = () => setInLegend(cfg.layers.map((_, k) => k), false);
+$('legendClose').onclick = $('legendX').onclick = closeLegendList;
 ui.years.onclick = () => { closeToolsMenu(); if (years) closeYears(); else if (data) openYears(); };
 $('yearSlider').oninput = () => { playYears(false); showYears(); };
+$('yearAllDays').onclick = () => setYearDays([0, 1, 2, 3, 4, 5, 6]);
+$('yearWeekdays').onclick = () => setYearDays([1, 2, 3, 4, 5]);
+$('yearWeekends').onclick = () => setYearDays([0, 6]);
+$('yearFrom').onchange = $('yearTo').onchange = yearTimeChanged;
+$('yearAllDay').onclick = () => { $('yearFrom').value = $('yearTo').value = 0; yearTimeChanged(); };
 $('yearBack').onclick = () => { playYears(false); setYear(Math.max(0, +$('yearSlider').value - 1)); };
 $('yearNext').onclick = () => { playYears(false); setYear(+$('yearSlider').value + 1); };      // The slider stops at the last year.
 $('yearPlay').onclick = () => { const on = !years.timer; playYears(on); if (on) stepYears(); };
@@ -3674,12 +3754,19 @@ function loadLayerVisibility() {
   const saved = readLayerSettings();
   uncolored = new Set(cfg.layers.map((_, k) => k).filter((k) => hasColors(k) && saved[colorsKey(cfg.layers[k])] === false));
   layerVisible = cfg.layers.map((lc) => saved[layerKey(lc)] ?? !lc.startOff);
+  linkLegend = new Set();
+  legendLeftOut = new Set(cfg.layers.map((_, k) => k).filter((k) => saved[inLegendKey(cfg.layers[k])] === false));
+}
+
+/** The name of a layer's Show > Legend setting beside its on/off. */
+function inLegendKey(lc) {
+  return layerKey(lc) + ' in legend';
 }
 
 /** Save this configuration's layers; settings of Shape files not in it are kept. */
 function saveLayerVisibility() {
   const saved = readLayerSettings();
-  cfg.layers.forEach((lc, k) => { if (!linkLayers.has(k)) saved[layerKey(lc)] = layerVisible[k]; if (hasColors(k)) saved[colorsKey(lc)] = !uncolored.has(k); });
+  cfg.layers.forEach((lc, k) => { if (!linkLayers.has(k)) saved[layerKey(lc)] = layerVisible[k]; if (hasColors(k)) saved[colorsKey(lc)] = !uncolored.has(k); if (!linkLegend.has(k)) saved[inLegendKey(lc)] = !legendLeftOut.has(k); });
   try {
     localStorage.setItem(layersKey, JSON.stringify(saved));
   } catch (err) {
@@ -3688,7 +3775,7 @@ function saveLayerVisibility() {
 }
 
 function isLayerVisible(k) {
-  return k >= layerVisible.length || layerVisible[k];
+  return !legendLeftOut.has(k) && (k >= layerVisible.length || layerVisible[k]);       // legendLeftOut: Show > Legend.
 }
 
 /** Ground feet shown by one inch of screen at the current scale (as feetPerInch in worker.js). */
@@ -3823,8 +3910,8 @@ function resetLayerOrder() {
 function drawLegendDropLine(x0, boxW) {
   if (!legendDrag || !legendDrag.active || !legendRows[legendDrag.k]) return;
   const order = legendOrder();
-  const last = legendRows[order[order.length - 1]];
-  const y = legendDrag.slot < order.length ? legendRows[order[legendDrag.slot]].y : last.y + last.h;
+  const at = legendRows[order[legendDrag.slot]];             // None: below the last row (Show > Legend may have left out some).
+  const y = at ? at.y : Math.max(...legendRows.filter(Boolean).map((q) => q.y + q.h));
   const r = legendRows[legendDrag.k];
   ctx.fillStyle = 'rgba(0,0,0,0.24)';
   ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -3862,7 +3949,7 @@ function drawCheckBox(x, y, size, checked) {
 // leaves the map; near another feature it shows that one.  Only the record under the mouse is read
 // from the .DBF (see mapTip in worker.js).  As MainForm.MapTips.vb in DrawMapPC.
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
-// with Tools > MapTips (one entry per layer, All On, All Off); the switches are kept in this
+// with Show > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
 const MAPTIP_FONT_SCALE = 0.72;   // The MapTip text is smaller than the rest, with little room above and below: a box about 2/3 as high (as in Windows).
 const MAPTIP_FEET = 10;
@@ -3904,7 +3991,7 @@ function saveMapTipSwitches() {
   }
 }
 
-/** After loading: the switches, and Tools > MapTips (left out when no layer has MAPTIP). */
+/** After loading: the switches, and Show > MapTips (left out when no layer has MAPTIP). */
 function setupMapTips() {
   hideMapTip();
   mapTipError = false;
@@ -3930,6 +4017,51 @@ function setupMapTips() {
   item('All On', 'MapTips on for every layer that has them', () => setAllMapTips(true));
   item('All Off', 'MapTips off for every layer that has them', () => setAllMapTips(false));
   updateMapTipItems();
+}
+
+// ---- Show > Legend (as DrawMapPC's MainForm.LegendList.vb) ----
+// A panel with one check box per layer, All On, All Off and Close; it stays open while layers are checked and unchecked.  An
+// unchecked layer is taken out of the legend and off the map at once; checked again it is back at its place in the legend, shown or
+// not as its own check box in the legend says.  The choice is kept in this browser beside the layers' on/off (saveLayerVisibility).
+let legendLeftOut = new Set();          // The layers taken out of the legend and off the map.
+let linkLegend = new Set();             // After a link: the layers whose place in the legend is the link's, not saved.
+
+function setupLegendList() {
+  $('legendItems').replaceChildren(...cfg.layers.map((_, k) => {
+    const row = document.createElement('label'), box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !legendLeftOut.has(k) });
+    box.onchange = () => setInLegend([k], box.checked);
+    row.append(box, layerTitle(k));
+    return row;
+  }));
+}
+
+function openLegendList() {
+  $('legendPanel').hidden = false;
+  ui.legendList.setAttribute('aria-pressed', 'true');
+  if (!panelPos.legendPanel) {                     // The first time: the upper right of the map, clear of the legend and the north arrow.
+    const m = $('mapArea').getBoundingClientRect(), w = $('legendPanel').getBoundingClientRect().width;
+    panelPos.legendPanel = { x: Math.max(m.left, m.right - w - 100), y: m.top + 8 };
+  }
+  placePanel($('legendPanel'));
+}
+
+function closeLegendList() {
+  $('legendPanel').hidden = true;
+  ui.legendList.setAttribute('aria-pressed', 'false');
+}
+
+/** Put these layers in the legend and on the map, or take them out of both. */
+function setInLegend(list, on) {
+  for (const k of list) {
+    if (on) legendLeftOut.delete(k); else legendLeftOut.add(k);
+    linkLegend.delete(k);
+    if (!on && highlight && highlight.layerIndex === k) highlight = null;
+  }
+  saveLayerVisibility();
+  $('legendItems').querySelectorAll('input').forEach((box, k) => { box.checked = !legendLeftOut.has(k); });
+  hideMapTip();
+  setStatus(`${list.length === 1 ? layerTitle(list[0]) : 'Every layer'} ${on ? 'is in the legend again' : 'taken out of the legend and off the map'}.`);
+  invalidate();
 }
 
 function updateMapTipItems() {
@@ -4842,6 +4974,8 @@ function readShareLink() {
 function showShareLayers(v) {
   layerVisible = cfg.layers.map((lc, k) => (v.on.has(shareName(k)) ? true : v.off.has(shareName(k)) ? false : !lc.startOff));
   linkLayers = new Set(cfg.layers.keys());
+  legendLeftOut = new Set();                                    // A link shows its own layers; the saved choice stays as it was until one is changed.
+  linkLegend = new Set(cfg.layers.keys());
 }
 
 /** Show the place of a link; false when it is not on this map. */
@@ -4920,7 +5054,7 @@ function closeToolsMenu() {
   for (const w of ui.toolsMenu.querySelectorAll('.subWrap.open')) w.classList.remove('open');
   ui.tools.setAttribute('aria-expanded', 'false');
 }
-// Measure, Find, Show, Route and MapTips open their list to the right, and so does Google inside Show:
+// Measure, Find, Show and Route open their list to the right, and so do Google and MapTips inside Show:
 // when the mouse is over them, or a click or tap.  The lists it is inside stay open.
 for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
   const openThis = () => {
@@ -4931,6 +5065,13 @@ for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
     list.classList.remove('toLeft');
     const outer = w.parentElement.closest('.subMenu');           // Show, for Google: the same way.
     if ((outer && outer.classList.contains('toLeft')) || list.getBoundingClientRect().right > innerWidth - 2) list.classList.add('toLeft');
+    // No room below: the list moves up, and scrolls if it is higher than the page.
+    list.style.top = list.style.maxHeight = list.style.overflowY = '';
+    const r = list.getBoundingClientRect(), over = r.bottom - (innerHeight - 4);
+    if (over > 0) {
+      list.style.top = `${list.offsetTop - Math.min(over, r.top - 4)}px`;
+      if (r.height > innerHeight - 8 && !list.querySelector('.subWrap')) { list.style.maxHeight = `${innerHeight - 8}px`; list.style.overflowY = 'auto'; }
+    }
   };
   w.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openThis(); });
   w.querySelector('.subHead').addEventListener('click', openThis);
@@ -5616,7 +5757,7 @@ function fillNearLists() {
 
 function nearClickText() {
   return `${isPolygonLayer(nearSource) ? 'Click inside a feature of' : 'Click on a feature of'} ${nearName(nearSource)} on the map.` +
-    (isLayerDrawn(nearSource) ? '' : isLayerVisible(nearSource) ? '  (It is not drawn at this scale: zoom in to see it.)' : '  (It is turned off: turn it on in the legend to see it.)');
+    (isLayerDrawn(nearSource) ? '' : isLayerVisible(nearSource) ? '  (It is not drawn at this scale: zoom in to see it.)' : legendLeftOut.has(nearSource) ? '  (It is turned off: check it in Show > Legend to see it.)' : '  (It is turned off: turn it on in the legend to see it.)');
 }
 
 /** Empty the list and the map's marks (the layers changed); a search still running is dropped. */
@@ -6166,7 +6307,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=133');
+    const m = await import('./testhooks.js?v=134');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

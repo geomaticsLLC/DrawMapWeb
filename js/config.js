@@ -92,7 +92,10 @@
 //   LAYERn_WHATS_HERE_LABEL  The word that starts its line, e.g. Parcel (default: the Shape file's name).
 //   LAYERn_YEAR_FIELD      A point layer's date or year field, e.g. DATE: Tools > Show gets an entry with a slider that
 //                          shows one year at a time.  LAYERn_YEAR_LABEL, e.g. Crashes, names it (Crashes by year).
+//                          With a whole date in the field its panel also has a check box for each day of the week.
 //                          As DrawMapPC.
+//   LAYERn_HOUR_FIELD      The field with the time of day, e.g. TIME (15:20, 3:20 PM, or the hour, 0 to 23): that
+//                          panel can then show a range of hours too.  As DrawMapPC.
 //   LAYERn_START_OFF       T: the layer is turned off in the legend until you turn it on (default F).  Your own
 //                          choice in the legend is kept from then on.  As DrawMapPC.
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
@@ -130,7 +133,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_WHATS_HERE|_WHATS_HERE_LABEL|_START_OFF|_YEAR_FIELD|_YEAR_LABEL|_LEGEND_SIZE_MM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_WHATS_HERE|_WHATS_HERE_LABEL|_START_OFF|_YEAR_FIELD|_HOUR_FIELD|_YEAR_LABEL|_LEGEND_SIZE_MM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -488,6 +491,11 @@ function readLayer(n, value, errors) {
     errors.push(`${key}_YEAR_FIELD must be one DBF field name (found "${layer.yearField}").`);
     layer.yearField = '';
   }
+  layer.hourField = value(`${key}_HOUR_FIELD`);
+  if (layer.hourField.length > 0 && !/^[A-Za-z0-9_]{1,11}$/.test(layer.hourField)) {
+    errors.push(`${key}_HOUR_FIELD must be one DBF field name (found "${layer.hourField}").`);
+    layer.hourField = '';
+  } else if (layer.hourField.length > 0 && layer.yearField.length === 0) errors.push(`${key}_HOUR_FIELD needs ${key}_YEAR_FIELD too.`);
   layer.yearLabel = value(`${key}_YEAR_LABEL`);
   // LAYERn_COUNT_GROUP (one field) and _COUNT_SUM (number fields): Tools > Show > Counts within a box
   // lists the features in the box by that field, with totals (checked against the DBF when counted).

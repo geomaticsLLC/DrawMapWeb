@@ -110,7 +110,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  12485
+        "size":  12509
     },
     {
         "name":  "General_Zones.dbf",
@@ -179,7 +179,7 @@
     {
         "name":  "Maine_Crashes.colors",
         "kind":  "file",
-        "size":  336459
+        "size":  336317
     },
     {
         "name":  "Maine_Crashes.cpg",
@@ -189,7 +189,7 @@
     {
         "name":  "Maine_Crashes.dbf",
         "kind":  "file",
-        "size":  32458515
+        "size":  33285374
     },
     {
         "name":  "Maine_Crashes.prj",
@@ -200,18 +200,18 @@
     {
         "name":  "Maine_Crashes.shp",
         "kind":  "file",
-        "size":  4709056,
-        "hash":  "0039882ebef2630f"
+        "size":  4707068,
+        "hash":  "82cded11506aba36"
     },
     {
         "name":  "Maine_Crashes.shx",
         "kind":  "file",
-        "size":  1345516
+        "size":  1344948
     },
     {
         "name":  "Maine_Crashes.years",
         "kind":  "file",
-        "size":  336420
+        "size":  345143
     },
     {
         "name":  "Maine_Daily_Traffic.colors",

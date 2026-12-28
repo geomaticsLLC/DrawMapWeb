@@ -70,11 +70,11 @@ LAYER3_MAPTIP_COMMA=T
 'LAYER3_COUNT_GROUP=TOWN
 'LAYER3_COUNT_SUM=
 
-'---------------- Crashes 2021 to 2025 (MaineDOT Crash Locations - 5 Years, downloaded 2026-12-25) ----------------
+'---------------- Crashes 2021 to 2025 (MaineDOT Crash Locations - 5 Years, downloaded 2026-12-28) ----------------
 'One dot for each crash reported to the police, by its worst injury.  The position comes from the road and the mileage in the report.
 LAYER4_SYMBOL_TYPE=X
-LAYER4_SYMBOL_SIZE_MM=2.5
-LAYER4_LEGEND_SIZE_MM=3.6
+LAYER4_SYMBOL_SIZE_MM=3.6
+LAYER4_LEGEND_SIZE_MM=4.5
 LAYER4_SYMBOL_COLOR=GRAY
 LAYER4_COLOR_FIELD=INJURY
 LAYER4_COLOR_VALUES=Damage only:#8C8C8C:Damage only, Possible injury:#E6B800:Possible injury, Minor injury:#FF7F00:Minor injury, Serious injury:#E31A1C:Serious injury, Fatal:#000000:Fatal
@@ -85,6 +85,7 @@ LAYER4_MAPTIP_OPACITY=78
 LAYER4_MAX_SCALE=5000
 LAYER4_START_OFF=T
 LAYER4_YEAR_FIELD=DATE
+LAYER4_HOUR_FIELD=TIME
 LAYER4_YEAR_LABEL=Crashes
 
 LAYER5_SYMBOL_TYPE=LINE

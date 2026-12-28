@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=128';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=128';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=128';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=128';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=128';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=129';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=129';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=129';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=129';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=129';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:06';
+const PUBLISHED = '20261228:06.1';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=128', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=129', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -134,7 +134,7 @@ let selectMode = false;                // Find > Select by attribute.
 let selectFound = null;                 // {count, headings, rows, box, version ...} of its last search, or null.
 let selectPicked = null;                // The row clicked (gold): {f, row, box, parts}.
 let elevMode = false;                 // Show > Elevation: a click on the map gives the height there.
-const ELEV_PROMPT = 'Elevation: left-click a spot on the map to see its height.  Esc, Cancel or another tool ends Elevation.';
+const ELEV_PROMPT = 'Elevation: left-click a spot on the map to see and copy its height.  Esc, Cancel or another tool ends Elevation.';
 const COPY_PROMPT = 'Coordinates: left-click a spot on the map to see and copy its coordinates.  Esc, Cancel or another tool ends Coordinates.';
 const MEASURE_LINE_COLOR = 'rgb(0,100,0)';         // Dark green: the clicked segments.
 const MEASURE_BAND_COLOR = 'rgb(144,238,144)';     // Pale green: last point to the mouse.
@@ -1907,8 +1907,8 @@ function setCopyMode(on) {
   ui.copyLatLon.setAttribute('aria-pressed', String(on));
   showPrompt(on ? COPY_PROMPT : '');
   if (on) {
-    const paste = coordKinds.latLon && !coordKinds.utm && !coordKinds.statePlane ? '  They are ready to paste into Find > Lat-Lon or Google Maps.' : '';
-    openShowWin('copy', 'Coordinates', `Left-click a spot on the map: its coordinates are listed here and copied to the clipboard.${paste}  Cancel or Esc ends Coordinates.`);
+    const paste = coordKinds.latLon && !coordKinds.utm && !coordKinds.statePlane ? '  A single point is ready to paste into Find > Lat-Lon or Google Maps.' : '';
+    openShowWin('copy', 'Coordinates', `Left-click a spot on the map: its coordinates are listed here.  The whole list, every point clicked, is copied to the clipboard.${paste}  Cancel or Esc ends Coordinates.`);
   }
   else closeShowWin('copy');
   setCursor();
@@ -1921,18 +1921,25 @@ function latLonText(lat, lon) {
 
 /** A click of Coordinates: copy the point, list it and mark it with the pale yellow dot (the tool stays on for the next click). */
 function copyLatLonAt(p) {
-  const ll = screenToLatLon(p), lines = coordinateLines(ll.lat, ll.lon, coordKinds), text = lines.join('\n');
+  const ll = screenToLatLon(p), lines = coordinateLines(ll.lat, ll.lon, coordKinds);
   goTo = { lat: ll.lat, lon: ll.lon };
   invalidate();
-  const list = (note) => {
-    copiedText.push(`${copiedText.length + 1}.  ${lines.join('\n    ')}`);
-    setShowText(copiedText.join('\n') + note);
-  };
-  const gap = lines.length > 1 ? '\n    ' : '    ';
-  const done = () => list(gap + '(on the clipboard)');
+  copiedText.push(`${copiedText.length + 1}.  ${lines.join('\n    ')}`);
+  const onlyLatLon = coordKinds.latLon && !coordKinds.utm && !coordKinds.statePlane;
+  copyPointList('Coordinates', copiedText, () => copyMode, onlyLatLon ? latLonText(ll.lat, ll.lon) : null);    // One Lat-Lon: ready to paste into Find > Lat-Lon.
+}
+
+/**
+ * Show the points of Coordinates or Elevation (title) in its window and copy the whole list, a blank line
+ * between points.  isOn tells whether the tool is still on; alone, if given, is copied instead for a single point.
+ */
+function copyPointList(title, points, isOn, alone = null) {
+  const count = points.length, list = points.join('\n\n'), text = count === 1 && alone ? alone : list;
+  const show = (note) => { if (isOn() && points.length === count) setShowText(`${list}\n\n${note}`); };     // Not when another click came first.
+  const done = () => show(count === 1 ? '(on the clipboard)' : `(${count} points on the clipboard)`);
   const failed = () => {
-    list(gap + '(this browser did not allow copying)');
-    showMessage('Coordinates', `This browser did not allow copying.  The point is ${text}`);
+    show('(this browser did not allow copying)');
+    showMessage(title, `This browser did not allow copying.  The list is in the ${title} window.`);
   };
   const oldWay = () => (copyTextOldWay(text) ? done() : failed());   // For browsers that refuse the clipboard API.
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, oldWay);
@@ -2093,7 +2100,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=128', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=129', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -5105,7 +5112,7 @@ ui.streetView.onclick = () => {
 // ---- Show > Elevation (as DrawMapPC's MainForm.Elevation.vb): each click lists the height there ----
 // The height is read from the contour layer (profileLayer), whether or not it is drawn: worker.js, pointHeight.
 const ELEV_HINT = 'Left-click a spot on the map: its elevation is listed here, read from the contours around it.  ' +
-  'Click as many spots as you like.  Cancel or Esc ends Elevation.';
+  'The whole list, every point clicked, is copied to the clipboard.  Cancel or Esc ends Elevation.';
 let elevBusy = false;
 let elevLines = [];                     // The Elevation window's lines, one per click.
 const fmt1 = (x) => x.toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -5145,8 +5152,8 @@ async function elevationClick(p) {
   goTo = { lat: ll.lat, lon: ll.lon };
   invalidate();
   const text = heightText(r);
-  elevLines.push(`${elevLines.length + 1}.  ${text}   at  ${latLonText(ll.lat, ll.lon)}`);
-  setShowText(elevLines.join('\n'));
+  elevLines.push(`${elevLines.length + 1}.  ${text}\n    at  ${latLonText(ll.lat, ll.lon)}`);
+  copyPointList('Elevation', elevLines, () => elevMode);
   setStatus(`Elevation:  ${text}`);
 }
 ui.elevation.onclick = () => { closeToolsMenu(); if (data) setElevMode(!elevMode); };
@@ -5789,7 +5796,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=128');
+    const m = await import('./testhooks.js?v=129');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

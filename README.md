@@ -91,15 +91,16 @@ the same tools as the Windows DrawMap:
   scale, with a pale yellow dot (Esc removes it); the point may be outside the map. Latitude up to
   45 and longitude 65 to 72 west are accepted; the minus sign on the longitude may be left out.
 - Coordinates (**Tools ▾ → Show ▸ → Coordinates…**): tick **Lat-Lon**, **UTM** and **State Plane** (one, two or all three) and click **OK**. Then click a
-  spot on the map: its coordinates are listed in the Coordinates window, a labeled line for each, and copied to the clipboard, and
-  the spot gets the pale yellow dot. UTM is in meters. State Plane is Maine West or Maine East (NAD 83) in US survey feet; the zone goes
-  by county, so near the line between them both are listed. With only Lat-Lon ticked the copy is plain, `43.657012, -70.258134`, ready
+  spot on the map: the Coordinates window lists the point's number, then a line for each: the coordinates and what they are. The spot gets
+  the pale yellow dot. The whole list, every point clicked, is on the clipboard, with a blank line between points. UTM is in meters. State Plane is Maine West or Maine East (NAD 83) in US survey feet; the zone goes
+  by county, so near the line between them both are listed. With only Lat-Lon ticked, a single point is copied plain, `43.657012, -70.258134`, ready
   to paste into Find ▸ Lat-Lon or Google Maps. The tool stays on for the next click; Esc, Cancel or another tool ends it.
 - Elevation (**Tools ▾ → Show ▸ → Elevation**): with a contour layer (one with `LAYERn_INDEX_FIELD`), click
   spots on the map and the Elevation window lists the height of each, for example `about 41.3 ft (between the 40
   and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
   they are drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
-  says `near` that value, and outside the contours `not known`. Cancel or Esc ends it.
+  says `near` that value, and outside the contours `not known`. The whole list, every
+  point clicked, is on the clipboard, with a blank line between points. Cancel or Esc ends it.
   DrawMapPhone shows the height at the top of the map.
 - a scale bar and a north arrow
 - the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one

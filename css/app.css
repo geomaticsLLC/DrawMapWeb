@@ -303,6 +303,11 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #profileInfo { padding: 6px 10px; white-space: pre-line; }
 #profileCanvas { display: block; width: 100%; height: 220px; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
 #ringsDlg label, #coordDlg label { display: block; }
+/* The check boxes close together at the left; OK and Cancel on State Plane's line, the note above them. */
+#coordDlg .rows { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 2px 16px; }
+#coordDlg .rows label { grid-column: 1; }
+#coordDlg #coNote { grid-column: 2; grid-row: 1; justify-self: end; }
+#coordDlg .buttons { grid-column: 2; grid-row: 3; margin: -6px 0; }
 #bmPanel { width: 360px; }
 /* Rotate: below the north arrow (placed by app.js), with the degrees box under it. */
 #rotateBox { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 2; }

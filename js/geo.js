@@ -277,21 +277,21 @@ export function maineZones(lat, lon) {
   return lon >= -69.15 ? 'E' : 'WE';
 }
 
-/** The coordinates of a point, one labeled line for each kind asked for; Lat-Lon alone has no label (ready to paste). */
+/** The coordinates of a point, one line for each kind asked for: the coordinates, then what they are. */
 export function coordinateLines(lat, lon, { latLon, utm, statePlane }) {
   const n1 = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const lines = [];
-  if (latLon) lines.push(`${utm || statePlane ? 'Lat-Lon:  ' : ''}${lat.toFixed(6)}, ${lon.toFixed(6)}`);
+  if (latLon) lines.push(`${lat.toFixed(6)}, ${lon.toFixed(6)}   Lat-Lon`);
   if (utm) {
     const zone = Math.max(1, Math.min(60, Math.floor((lon + 180) / 6) + 1)), [x, y] = latLonToUtm(lat, lon, zone);
-    lines.push(`UTM zone ${zone}N (meters):  E ${n1(x)}   N ${n1(y)}`);
+    lines.push(`E ${n1(x)}   N ${n1(y)}   UTM zone ${zone}N (meters)`);
   }
   if (statePlane) {
     const zones = maineZones(lat, lon);
-    const add = (name, tm) => { const [x, y] = latLonToTm(lat, lon, tm); lines.push(`State Plane ${name} (US feet):  E ${n1(x)}   N ${n1(y)}`); };
+    const add = (name, tm) => { const [x, y] = latLonToTm(lat, lon, tm); lines.push(`E ${n1(x)}   N ${n1(y)}   State Plane ${name} (US feet)`); };
     if (zones.includes('W')) add('Maine West', MAINE_WEST);
     if (zones.includes('E')) add('Maine East', MAINE_EAST);
-    if (!zones) lines.push('State Plane:  only spots in Maine have it here');
+    if (!zones) lines.push('(outside Maine)   State Plane');
   }
   return lines;
 }

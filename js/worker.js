@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=140';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=140';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm, geodeticDistance } from './geo.js?v=140';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=141';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=141';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm, geodeticDistance } from './geo.js?v=141';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -259,7 +259,7 @@ async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
   const run = async () => {
     let helper = null;
     const read = (k) => (progress) => new Promise((resolve, reject) => {
-      if (!helper) { helper = new Worker(new URL('./worker.js?v=140', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=141', import.meta.url), { type: 'module' }); helpers.add(helper); }
       helper.onmessage = (e) => {
         try {
           if (e.data.type === 'part') progress(e.data.percent);

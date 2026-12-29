@@ -72,7 +72,7 @@ the same tools as the Windows DrawMap:
   Street View there.
   Like Google Map, this sends only that point to Google. DrawMapPhone has it too:
   **Tools ▾ → Show → Street View**, then tap a street.
-- Route (**Tools ▾ → Route ▸**, when the data has a road network): the fastest route, with its streets listed in miles. **Start-Stop**: click the start, then the stop; the next click starts another route, and every route found is listed. **Multi-Stop**: click the start, then each stop; each stop adds a leg, listed with the running total, and a right-click finishes the route. **Export to Google** opens the route as Google Maps driving directions. Esc, Cancel or another tool ends the tool and removes the route.
+- Route (**Tools ▾ → Find ▸ → Route ▸**, when the data has a road network): the fastest route, with its streets listed in miles. **Start-Stop**: click the start, then the stop; the next click starts another route, and every route found is listed. **Multi-Stop**: click the start, then each stop; each stop adds a leg, listed with the running total, and a right-click finishes the route. **Export to Google** opens the route as Google Maps driving directions. Esc, Cancel or another tool ends the tool and removes the route.
 - Distance (**Tools ▾ → Measure ▸ → Distance**): each segment's bearing and distance, and the total distance, in feet and
   miles; for example `Segment 1, N 45.7388 E, 1,089 ft (0.21 mi.)`. The bearing is a quadrant
   bearing on the ellipsoid: N or S, a space, degrees with four decimals, a space, then E or W
@@ -157,13 +157,12 @@ the same tools as the Windows DrawMap:
   (Full shows the whole map)
 
 The toolbar has Full, Window, Drag, + and − (zoom), the pan buttons, Prev, Next,
-**Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
+**Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
 
 1. Shortcuts…, Settings… ▸
-2. ID, Measure ▸
-3. Find ▸, Show ▸, Route ▸
-4. Bookmarks…, Markups…
-5. Save or Print Map…, Share this view…
+2. ID, Find ▸, Show ▸, Measure ▸
+3. Bookmarks…, Markups…
+4. Save or Print Map…, Share this view…
 
 **Settings… ▸** (Windows and web) has Locator map, Legend ▸, Scale Bar, Map Scale, North Arrow and MapTips ▸
 (only when a layer has `LAYERn_MAPTIP`). All but MapTips have a check box that shows the item on the map or hides it, kept for the
@@ -172,7 +171,8 @@ legend again. The list stays open until the mouse moves off it. Save or Print Ma
 
 **Measure ▸** holds Distance and Area by polygon.
 
-**Find ▸** has Select by Distance and Select by Attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
+**Find ▸** has Select by Distance and Select by Attribute first, then Lat-Lon and the address, street and intersection searches the configuration
+sets up, and Route ▸ (Start-Stop, Multi-Stop) last.
 
 **Show ▸** has three groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box, with Crashes by year when a layer

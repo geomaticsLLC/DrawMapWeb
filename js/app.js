@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=138';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=138';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=138';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=138';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=138';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=139';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=139';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=139';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=139';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=139';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261228:15';
+const PUBLISHED = '20261229:06';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -58,7 +58,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=138', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=139', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2553,7 +2553,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=138', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=139', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -4205,8 +4205,8 @@ function setupMapTips() {
 
 // ---- Settings > Legend (as DrawMapPC's MainForm.LegendList.vb) ----
 // A panel with one check box per layer, All On, All Off and Close; it stays open while layers are checked and unchecked.  An
-// unchecked layer is taken out of the legend and off the map at once; checked again it is back at its place in the legend, shown or
-// not as its own check box in the legend says.  The choice is kept in this browser beside the layers' on/off (saveLayerVisibility).
+// unchecked layer is taken out of the legend and off the map at once; checked again it is back at its place in the legend and turned
+// on, also a START_OFF layer; All On leaves each layer's own check box in the legend as it was.  The choice is kept in this browser beside the layers' on/off (saveLayerVisibility).
 let legendLeftOut = new Set();          // The layers taken out of the legend and off the map.
 let linkLegend = new Set();             // After a link: the layers whose place in the legend is the link's, not saved.
 
@@ -4239,12 +4239,13 @@ function setInLegend(list, on) {
   for (const k of list) {
     if (on) legendLeftOut.delete(k); else legendLeftOut.add(k);
     linkLegend.delete(k);
+    if (on && list.length === 1) { layerVisible[k] = true; linkLayers.delete(k); }      // One layer checked: also its own check box in the legend.
     if (!on && highlight && highlight.layerIndex === k) highlight = null;
   }
   saveLayerVisibility();
   $('legendItems').querySelectorAll('input').forEach((box, k) => { box.checked = !legendLeftOut.has(k); });
   hideMapTip();
-  setStatus(`${list.length === 1 ? layerTitle(list[0]) : 'Every layer'} ${on ? 'is in the legend again' : 'taken out of the legend and off the map'}.`);
+  setStatus(`${list.length === 1 ? layerTitle(list[0]) : 'Every layer'} ${!on ? 'taken out of the legend and off the map' : list.length === 1 ? 'is in the legend and turned on' : 'is in the legend again'}.`);
   invalidate();
 }
 
@@ -6491,7 +6492,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=138');
+    const m = await import('./testhooks.js?v=139');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

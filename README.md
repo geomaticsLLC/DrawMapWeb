@@ -176,7 +176,7 @@ has `LAYERn_YEAR_FIELD`.
 
 **Legend ▸** opens a window with a check box for every layer, by its number and name, and **All On**, **All Off** and **Close**. It stays
 open while you check and uncheck layers. Unchecking a layer takes it out of the legend and off the map at once; checking it puts it back
-at its place in the legend, shown or not as its own check box in the legend says. The choice is kept for the next start: in Windows
+at its place in the legend. That also turns the layer on (checks its box in the legend), even a layer that starts turned off; after **All On** each layer is shown or not as its own check box in the legend says. The choice is kept for the next start: in Windows
 in `DrawMap_Layers.txt` in `WORKING_FOLDER`, on the web in this browser. A shared link opens with every layer in the legend.
 
 A tool that stays on (Start-Stop, Multi-Stop, Distance, Area by polygon, ID) shows as pressed in the

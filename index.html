@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261229:06">
+  <meta name="published" content="20261229:07">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=139">
+  <link rel="stylesheet" href="css/app.css?v=140">
   <!-- Ask for everything the page needs at once, not one thing after another: the scripts, and with ?data=<name> the list of files and the settings (used by js/sources.js). -->
-  <link rel="modulepreload" href="js/app.js?v=139">
-  <link rel="modulepreload" href="js/config.js?v=139">
-  <link rel="modulepreload" href="js/sources.js?v=139">
-  <link rel="modulepreload" href="js/geo.js?v=139">
-  <link rel="modulepreload" href="js/savemap.js?v=139">
-  <link rel="modulepreload" href="js/areatools.js?v=139">
-  <link rel="modulepreload" href="js/worker.js?v=139">
+  <link rel="modulepreload" href="js/app.js?v=140">
+  <link rel="modulepreload" href="js/config.js?v=140">
+  <link rel="modulepreload" href="js/sources.js?v=140">
+  <link rel="modulepreload" href="js/geo.js?v=140">
+  <link rel="modulepreload" href="js/savemap.js?v=140">
+  <link rel="modulepreload" href="js/areatools.js?v=140">
+  <link rel="modulepreload" href="js/worker.js?v=140">
   <script>
     (function () {
       var name = new URLSearchParams(location.search).get('data');
@@ -50,14 +50,17 @@
       <div id="toolsMenu" class="dropMenu" role="menu" hidden>
         <button id="btnShortcuts" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The keyboard shortcuts, in a panel that stays open (move it by its title bar; Cancel closes it) (key ?)" disabled>Shortcuts&hellip;</button>
         <div class="subWrap">
-          <button class="menuItem subHead" type="button" aria-haspopup="menu" title="The locator map, the MapTips and the layers in the legend">Settings&hellip;</button>
-          <div class="subMenu" role="menu">
-            <button id="btnOverview" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="true" title="The small map of the whole area: show or hide it" disabled>Locator map</button>
+          <button class="menuItem subHead" type="button" aria-haspopup="menu" title="The locator map, the legend and its layers, the scale bar, the map scale, the north arrow and the MapTips">Settings&hellip;</button>
+          <div class="subMenu" id="settingsMenu" role="menu">
+            <button id="btnOverview" class="menuItem toggle boxItem" role="menuitemcheckbox" aria-pressed="true" title="The small map of the whole area: show or hide it" disabled>Locator map</button>
+            <button id="btnLegendList" class="menuItem toggle boxItem" role="menuitemcheckbox" aria-pressed="true" title="Check box: show or hide the legend.  Name: choose which layers are in the legend and on the map" disabled>Legend</button>
+            <button id="btnScaleBar" class="menuItem toggle boxItem" role="menuitemcheckbox" aria-pressed="true" title="Show or hide the scale bar at the bottom of the map" disabled>Scale Bar</button>
+            <button id="btnMapScale" class="menuItem toggle boxItem" role="menuitemcheckbox" aria-pressed="true" title="Show or hide the map scale box (1&quot;=) at the lower right of the map" disabled>Map Scale</button>
+            <button id="btnNorthArrow" class="menuItem toggle boxItem" role="menuitemcheckbox" aria-pressed="true" title="Show or hide the north arrow" disabled>North Arrow</button>
             <div class="subWrap byClick" id="mapTipWrap" hidden>
               <button class="menuItem subHead" type="button" aria-haspopup="menu" title="Turn the MapTips on or off for each layer">MapTips</button>
               <div class="subMenu" role="menu"><div id="mapTipItems"></div></div>
             </div>
-            <button id="btnLegendList" class="menuItem toggle" type="button" aria-pressed="false" title="Choose which layers are in the legend and on the map" disabled>Legend</button>
           </div>
         </div>
         <hr class="menuSep" role="separator">
@@ -73,8 +76,8 @@
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Find</button>
           <div class="subMenu" role="menu">
-            <button id="btnNear" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List what is within a distance of a feature, for example all crashes within 1,000 ft of an intersection" disabled>Within a distance</button>
-            <button id="btnSelect" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Find features by what is in their records, for example parcels over 5 acres" disabled>Select by attribute</button>
+            <button id="btnNear" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List what is within, or beyond, a distance from a feature, for example all crashes within 1,000 ft of an intersection" disabled>Select by Distance</button>
+            <button id="btnSelect" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Find features by what is in their records, for example parcels over 5 acres" disabled>Select by Attribute</button>
             <hr class="menuSep" role="separator">
             <div id="findItems"></div>
             <hr class="menuSep" role="separator">
@@ -188,22 +191,23 @@
       <div id="legendItems"></div>
       <div class="mkButtons"><button type="button" id="legendAllOn">All On</button><button type="button" id="legendAllOff">All Off</button><button type="button" id="legendClose">Close</button></div>
     </div>
-    <!-- Find > Within a distance: the two layers, the distance, the features found (sorted by the headings), Copy, Save CSV and Cancel. -->
+    <!-- Find > Select by Distance: the two layers, Within or Beyond, the distance, the features found (sorted by the headings), Copy, Save CSV and Cancel. -->
     <div id="nearPanel" class="toolPanel" hidden>
-      <div class="mkHead"><span>Find within a distance</span><button type="button" id="nearClose" title="Cancel">&#10005;</button></div>
-      <div id="nearHint">Choose two layers, enter a distance, then click on one feature in the 'Using' layer.  The features within distance from the 'Find' layer will be highlighted in blue.  Click a row in the table to highlight the feature in yellow on the map.  Click a column heading to sort on that field.</div>
+      <div class="mkHead"><span>Select by Distance</span><button type="button" id="nearClose" title="Cancel">&#10005;</button></div>
+      <div id="nearHint">Choose two layers, enter a distance, then click on one feature in the 'Using' layer.  The features of the 'Find' layer within that distance, or beyond it, will be highlighted in blue.  Click a row in the table to highlight the feature in yellow on the map.  Click a column heading to sort on that field.</div>
       <div id="nearLine">
         <label for="nearFindLayer">Find on layer:</label><select id="nearFindLayer"></select>
         <label for="nearFromLayer">Using one feature from layer:</label><select id="nearFromLayer"></select>
+        <span id="nearChoiceLabel">Select features:</span><span role="radiogroup" aria-labelledby="nearChoiceLabel"><label><input type="radio" name="nearChoice" id="nearWithin" checked> Within</label> <label><input type="radio" name="nearChoice" id="nearBeyond"> Beyond</label></span>
         <label for="nearFeet">Distance in feet:</label><span><input id="nearFeet" type="text" inputmode="decimal" autocomplete="off" value="500"> <button type="button" id="nearFind" disabled>Find</button></span>
       </div>
       <div id="nearInfo" aria-live="polite"></div>
       <div class="hitWrap"><table id="nearTable" class="hitTable"><thead><tr></tr></thead><tbody></tbody></table></div>
-      <div class="mkButtons"><button type="button" id="nearCopy" disabled>Copy</button><button type="button" id="nearSave" title="Download the list with every field of the .dbf file as DrawMap_Within_Distance.csv" disabled>Save CSV&hellip;</button><button type="button" id="nearCancel">Cancel</button></div>
+      <div class="mkButtons"><button type="button" id="nearCopy" disabled>Copy</button><button type="button" id="nearSave" title="Download the list with every field of the .dbf file as DrawMap_Within_Distance.csv or DrawMap_Beyond_Distance.csv" disabled>Save CSV&hellip;</button><button type="button" id="nearCancel">Cancel</button></div>
     </div>
-    <!-- Find > Select by attribute: a layer, up to three rules (js/app.js makes their boxes), the features that match, Zoom to all, Copy, Save CSV and Cancel. -->
+    <!-- Find > Select by Attribute: a layer, up to three rules (js/app.js makes their boxes), the features that match, Zoom to all, Copy, Save CSV and Cancel. -->
     <div id="selectPanel" class="toolPanel" hidden>
-      <div class="mkHead"><span>Select by attribute</span><button type="button" id="selClose" title="Cancel">&#10005;</button></div>
+      <div class="mkHead"><span>Select by Attribute</span><button type="button" id="selClose" title="Cancel">&#10005;</button></div>
       <div id="selHint">Choose a layer, then a field, a comparison and a value.  Click the arrow of the value box to pick from the values in the file.  The features that match will be highlighted in blue.  Click a row in the table to highlight the feature in yellow on the map.  Click a column heading to sort on that field.</div>
       <div id="selRules"><label for="selLayer">Layer:</label><select id="selLayer"></select></div>
       <div class="selLine"><label><input type="radio" name="selMatch" id="selAll" checked> All the rules must match</label><label><input type="radio" name="selMatch" id="selAny"> Any one is enough</label></div>
@@ -400,6 +404,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=139"></script>
+  <script type="module" src="js/app.js?v=140"></script>
 </body>
 </html>

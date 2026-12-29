@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=139';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=139';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=139';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=139';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=139';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=140';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=140';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=140';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=140';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=140';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261229:06';
+const PUBLISHED = '20261229:07';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -53,12 +53,12 @@ const ui = {
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   overviewButton: $('btnOverview'), overview: $('overview'), overviewBar: $('overviewBar'), overviewFold: $('overviewFold'), overviewMap: $('overviewMap'),
   years: $('btnYears'),
-  legendList: $('btnLegendList'),
+  legendList: $('btnLegendList'), scaleBar: $('btnScaleBar'), mapScale: $('btnMapScale'), northArrow: $('btnNorthArrow'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=139', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=140', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -130,10 +130,10 @@ let copyMode = false;                 // Coordinates: the next click on the map 
 let streetViewMode = false;           // Launch Street View: a click on a street opens Google Street View there.
 let streetViewBusy = false;
 let whatsMode = false;                // Show > What's Here: a click on the map lists what is there.
-let nearMode = false;                 // Find > Within a distance: a click on a feature lists what is near it.
+let nearMode = false;                 // Find > Select by Distance: a click on a feature lists what is within, or beyond, a distance from it.
 let nearFound = null;                 // {from, headings, hits, info} of the last search, or null.
 let nearPicked = null;                // The hit of the row clicked (gold).
-let selectMode = false;                // Find > Select by attribute.
+let selectMode = false;                // Find > Select by Attribute.
 let selectFound = null;                 // {count, headings, rows, box, version ...} of its last search, or null.
 let selectPicked = null;                // The row clicked (gold): {f, row, box, parts}.
 let elevMode = false;                 // Show > Elevation: a click on the map gives the height there.
@@ -178,6 +178,7 @@ let uncolored = new Set();                // Layers whose colors are off (a clic
 let legendColorRects = [];              // Where a click turns a layer's colors off or on: {k, x, y, w, h}.
 let legendFoldRects = [];              // Per layer: where its fold arrow is pressed {x, y, w, h}, or null (see foldLegendLayer).
 let foldedLayers = {};                 // Layers folded to their name in the legend: {shape file name: true}.
+const mapItems = { legend: true, scaleBar: true, mapScale: true, northArrow: true };      // Settings: shown on the map or hidden (see showMapItem).
 let foldedKey = '';                    // localStorage key of the open data folder's folded layers.
 let legendTitleRect = null;            // The legend's title row {x, y, w, h}: a click folds or opens the legend.
 let legendClick = false;              // The mouse button went down on the legend.
@@ -481,7 +482,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.years, ui.legendList, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.years, ui.legendList, ui.scaleBar, ui.mapScale, ui.northArrow, ui.overviewButton, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.share, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.near.disabled = ui.select.disabled = !loaded;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
@@ -570,7 +571,7 @@ function scaleShownNumber(miles) {
 }
 
 function showScale() {
-  const on = !!data && isFinite(currentFeetPerInch()), box = ui.scaleFeet;
+  const on = !!data && mapItems.mapScale && isFinite(currentFeetPerInch()), box = ui.scaleFeet;
   if (ui.zoomLabel.hidden === on) ui.zoomLabel.hidden = !on;
   if (!on) return;
   const miles = scaleEditing ? editMiles : scaleShownInMiles(), unit = miles ? 'mi' : 'ft';
@@ -718,7 +719,7 @@ function currentView(margin, shift) {
     ox: offsetX - box.minX * kx + margin + shift.x,
     oy: offsetY + box.maxY * mapScale + margin + shift.y,
     width: W + 2 * margin, height: H + 2 * margin, dpr, vis: layerVisible.map((_, k) => (isLayerVisible(k) ? (uncolored.has(k) ? 2 : 1) : 0)).join(''), labels: labelsVersion,
-    select: selectFound ? selectFound.version : 0,      // Select by attribute: the marks are part of the map image.
+    select: selectFound ? selectFound.version : 0,      // Select by Attribute: the marks are part of the map image.
     rot: rotation,                       // Street labels are kept upright on the turned map.
     years: years && years.ready && isLayerDrawn(years.k) ? years.version : 0,      // Show > ... by year: the year and the types shown (no new drawing while its layer is not on the map).
   };
@@ -841,7 +842,7 @@ function paint() {
   if (!dragging) scheduleSaveLastView();
   const R = furnitureRect();
   const legendRight = drawLegend(R);
-  drawScaleBar(scaleBarRect(R, legendRight), legendRight);
+  if (mapItems.scaleBar) drawScaleBar(scaleBarRect(R, legendRight), legendRight);
   drawNorthArrow(R);
   placeOverview();
   drawMapTip();               // MapTips: on top of everything, upright.
@@ -858,8 +859,8 @@ function drawOnMap() {
   drawMarkups();              // Manage Markups.
   drawMarks();                // Bookmarks > Mark Here.
   drawGoToDot();              // Lat, Lon.
-  drawNear();                 // Find > Within a distance.
-  drawSelectPicked();         // Find > Select by attribute.
+  drawNear();                 // Find > Select by Distance.
+  drawSelectPicked();         // Find > Select by Attribute.
   drawCountBox();             // Show > Counts within a box.
 }
 
@@ -1833,12 +1834,13 @@ function drawNorthArrow(R) {
   const top = nTop + nH;
   let bw = Math.max(w, nW) + 8 * dpr, bh = nH + h + 8 * dpr, bx = cx - bw / 2, by = nTop - 4 * dpr;
   if (rotation) { cx -= (bh - bw) / 2; bx = cx - bh / 2; bw = bh; }   // Turned: a square box (same right edge), so the arrow fits at any angle.
-  ctx.fillStyle = 'rgba(255,255,255,0.784)';
-  ctx.fillRect(bx, by, bw, bh);
   if (!composing) {
     northArrowBox = { left: bx, top: by, right: bx + bw, bottom: by + bh };
     placeRotateBox();
+    if (!mapItems.northArrow) return;      // Settings > North Arrow: only Rotate, in its usual place.
   }
+  ctx.fillStyle = 'rgba(255,255,255,0.784)';
+  ctx.fillRect(bx, by, bw, bh);
   ctx.save();
   if (rotation) {
     const mx = bx + bw / 2, my = by + bh / 2;
@@ -1980,7 +1982,7 @@ function drawLegend(R) {
   legendTipRects = cfg ? cfg.layers.map(() => null) : [];
   legendFoldRects = cfg ? cfg.layers.map(() => null) : [];
   legendColorRects = [];
-  if (!cfg || !data) return 0;
+  if (!cfg || !data || !(mapItems.legend || composing)) return 0;
   const pxPerMm = 96 * dpr / 25.4;
   const margin = 4 * pxPerMm, pad = 4 * dpr, gap = 6 * dpr;
   const sampleW = 8 * pxPerMm;
@@ -2553,7 +2555,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=139', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=140', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3290,6 +3292,34 @@ ui.overviewFold.onclick = () => {
 ui.overviewFold.onpointerdown = (e) => e.stopPropagation();         // Not a drag of the bar.
 ui.overviewFold.ondblclick = (e) => e.stopPropagation();
 
+// ---- Settings > Legend, Scale Bar, Map Scale, North Arrow (as DrawMapPC's MainForm.MapItems.vb) ----
+// A check box each, that shows the item on the map or hides it; kept in this browser.  For Legend the check box does this, and a
+// click on the name opens the panel that chooses the layers.  Save or Print Map has its own choices, and Rotate stays in its place.
+const MAP_ITEMS_KEY = 'drawmap.mapItems';
+const MAP_ITEM_BUTTONS = { legend: ui.legendList, scaleBar: ui.scaleBar, mapScale: ui.mapScale, northArrow: ui.northArrow };
+try {
+  const s = JSON.parse(localStorage.getItem(MAP_ITEMS_KEY) || '{}');
+  for (const name of Object.keys(mapItems)) mapItems[name] = s[name] !== false;
+} catch { /* All shown. */ }
+for (const [name, b] of Object.entries(MAP_ITEM_BUTTONS)) b.setAttribute('aria-pressed', String(mapItems[name]));
+
+/** Whether a click was on the check box of a Settings entry, not on its name (or made with the keyboard). */
+function onItemBox(e) {
+  return e.detail > 0 && e.clientX - e.target.closest('button').getBoundingClientRect().left < 28;
+}
+
+function showMapItem(name, on) {
+  mapItems[name] = on;
+  const b = MAP_ITEM_BUTTONS[name];
+  b.setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem(MAP_ITEMS_KEY, JSON.stringify(mapItems)); } catch { /* Not saved: it still works now. */ }
+  hideMapTip();
+  showScale();
+  setStatus(`${b.textContent} ${on ? 'shown on the map' : 'hidden.  Tools > Settings shows it again'}.`);
+  invalidate();
+}
+for (const name of ['scaleBar', 'mapScale', 'northArrow']) MAP_ITEM_BUTTONS[name].onclick = () => showMapItem(name, !mapItems[name]);
+
 /** Put the overview where it belongs and draw it: at each paint of the map. */
 function placeOverview() {
   const el = ui.overview, box = data.searchBox, areaW = W / dpr, areaH = H / dpr, pad = 4;
@@ -3423,7 +3453,7 @@ function pointerAngle(p) { return Math.atan2(p.y - H / 2, p.x - W / 2); }
 
 function onNorthArrow(p) {
   const b = northArrowBox;
-  return !!b && p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
+  return mapItems.northArrow && !!b && p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
 }
 
 /** Set the rotation (degrees clockwise, kept from 0 to 360). */
@@ -3788,7 +3818,11 @@ document.addEventListener('keydown', (e) => {
     case 'i': case 'I': done = pressButton(ui.id); break;
     case 'b': case 'B': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.bookmarks); break;
     case 'm': case 'M': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.markups); break;
-    case 'l': case 'L': setLegendFolded(!legendFolded); done = true; break;
+    case 'l': case 'L':
+      if (mapItems.legend) setLegendFolded(!legendFolded);
+      else { showMapItem('legend', true); setLegendFolded(false); }      // Hidden (Settings > Legend): show it, open.
+      done = true;
+      break;
     case 'o': case 'O': resetLayerOrder(); done = true; break;
     case 't': case 'T':
       if (cfg.layers.some((_, k) => hasMapTip(k))) {
@@ -3832,7 +3866,11 @@ ui.id.onclick = () => { closeToolsMenu(); if (data && !idBusy) setIdMode(!idMode
 ui.measure.onclick = () => toggleMeasure(false);
 ui.area.onclick = () => toggleMeasure(true);
 ui.count.onclick = () => { closeToolsMenu(); if (data) setCountMode(!countMode); };
-ui.legendList.onclick = () => { closeToolsMenu(); if (!$('legendPanel').hidden) closeLegendList(); else if (data) openLegendList(); };
+ui.legendList.onclick = (e) => {
+  if (onItemBox(e)) { showMapItem('legend', !mapItems.legend); return; }
+  closeToolsMenu();
+  if (!$('legendPanel').hidden) closeLegendList(); else if (data) openLegendList();
+};
 $('legendAllOn').onclick = () => setInLegend(cfg.layers.map((_, k) => k), true);
 $('legendAllOff').onclick = () => setInLegend(cfg.layers.map((_, k) => k), false);
 $('legendClose').onclick = $('legendX').onclick = closeLegendList;
@@ -3861,7 +3899,7 @@ $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const isTool = b === ui.zoomWindow || b === ui.drag ||
-    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !b.closest('#mapTipItems') && b !== ui.shortcuts && b !== ui.saveMap && b !== ui.share);
+    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !(b.classList.contains('boxItem') && (b !== ui.legendList || onItemBox(e))) && !b.closest('#mapTipItems') && b !== ui.shortcuts && b !== ui.saveMap && b !== ui.share);
   if (isTool) endOtherTools(b);
 });
 
@@ -4187,7 +4225,7 @@ function setupMapTips() {
   $('mapTipWrap').hidden = tipLayers.length === 0;
   const item = (text, title, onclick) => {
     const b = Object.assign(document.createElement('button'), { className: 'menuItem', type: 'button', textContent: text, title });
-    b.onclick = () => { closeToolsMenu(); onclick(); };
+    b.onclick = onclick;                 // The lists stay open until the mouse moves off them.
     items.append(b);
     return b;
   };
@@ -4221,7 +4259,6 @@ function setupLegendList() {
 
 function openLegendList() {
   $('legendPanel').hidden = false;
-  ui.legendList.setAttribute('aria-pressed', 'true');
   if (!panelPos.legendPanel) {                     // The first time: the upper right of the map, clear of the legend and the north arrow.
     const m = $('mapArea').getBoundingClientRect(), w = $('legendPanel').getBoundingClientRect().width;
     panelPos.legendPanel = { x: Math.max(m.left, m.right - w - 100), y: m.top + 8 };
@@ -4231,7 +4268,6 @@ function openLegendList() {
 
 function closeLegendList() {
   $('legendPanel').hidden = true;
-  ui.legendList.setAttribute('aria-pressed', 'false');
 }
 
 /** Put these layers in the legend and on the map, or take them out of both. */
@@ -5261,6 +5297,11 @@ for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
   if (!w.classList.contains('byClick')) w.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openThis(); });
   w.querySelector('.subHead').addEventListener('click', openThis);
 }
+// The Settings list (and MapTips in it) stays open after a click, and closes, with the Tools list, when the mouse moves off it.
+$('settingsMenu').addEventListener('pointerleave', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  setTimeout(() => { if (!ui.toolsMenu.hidden && !ui.toolsMenu.matches(':hover')) closeToolsMenu(); }, 100);      // Not for a slip over the edge.
+});
 // The mouse over a plain item closes the lists open beside it: ID, Bookmarks and
 // Markups close every list; Coordinates or an Area item in Show closes Google.
 for (const b of ui.toolsMenu.querySelectorAll(':scope > button, .subMenu > button')) {
@@ -5909,14 +5950,15 @@ async function whatsHereClick(p) {
 }
 ui.whatsHere.onclick = () => { closeToolsMenu(); if (data) setWhatsMode(!whatsMode); };
 
-// ---- Find > Within a distance (as DrawMapPC's MainForm.Near.vb) ----
+// ---- Find > Select by Distance (Within a distance until 2026-12-29; as DrawMapPC's MainForm.Near.vb) ----
 // Two lists choose the layers: Find on layer (what is listed) and Using one feature from layer (what is clicked), for
-// example all crashes within 1,000 ft of an intersection.  Any layer can be either one, points, lines or polygons, also
+// example all crashes within 1,000 ft of an intersection.  Within or Beyond: Beyond lists the others instead, those with
+// no part within the distance.  Any layer can be either one, points, lines or polygons, also
 // when it is turned off.  What has any part within the distance of the clicked feature's edge is listed and shown in
 // blue, the clicked one in orange, the one of the row clicked in gold (worker.js, near).  The columns are the layer's
 // WHATS_HERE fields, else its MAPTIP fields, else a name field.  The headings sort the list; Copy and Save CSV use the
 // order shown.
-const NEAR_PROMPT = 'Find within a distance: left-click one feature to list what is near it.  Esc, Cancel or another tool ends it.';
+const NEAR_PROMPT = 'Select by Distance: left-click the feature to measure from.  Esc, Cancel or another tool ends it.';
 const NEAR_MAX_FT = 5280;
 const NEAR_PICK_PIXELS = 12;            // A point or line this close to the click is chosen.
 let nearVersion = 0;
@@ -5973,7 +6015,7 @@ function setNearMode(on) {
     nearFound = null;
     nearPicked = null;
     panel.hidden = true;
-    if (ui.prompt.textContent.startsWith('Find within a distance:')) showPrompt('');
+    if (ui.prompt.textContent.startsWith('Select by Distance:')) showPrompt('');
     setCursor();
     invalidate();
     canvas.focus();
@@ -5987,7 +6029,7 @@ function nearClick(p) {
   findNear({ lat: ll.lat, lon: ll.lon, pickFeet: metersPerPixel() / 0.3048 * NEAR_PICK_PIXELS * dpr });
 }
 
-/** List what is within the distance typed of the feature at spot {lat, lon, pickFeet}, or again of {from}. */
+/** List what is within the distance typed of, or beyond it from, the feature at spot {lat, lon, pickFeet}, or again of {from}. */
 async function findNear(where) {
   const box = $('nearFeet'), text = box.value.trim().replace(/,/g, ''), feet = Number(text);
   if (!/^(\d+\.?\d*|\.\d+)$/.test(text) || feet > NEAR_MAX_FT) {
@@ -5996,33 +6038,34 @@ async function findNear(where) {
     box.select();
     return;
   }
-  const version = ++nearVersion;
+  const version = ++nearVersion, beyond = $('nearBeyond').checked;
   $('nearInfo').textContent = 'Searching...';
   let r;
   try {
-    r = await request('near', { ...where, find: nearFind, source: nearSource, feet, layers: nearLayers() });
+    r = await request('near', { ...where, find: nearFind, source: nearSource, feet, beyond, layers: nearLayers() });
   } catch (err) {
     if (version === nearVersion) $('nearInfo').textContent = 'The search failed: ' + err.message;
     return;
   }
   if (version !== nearVersion || !nearMode) return;      // Another search, or the tool ended, meanwhile.
   if (r.none) {
-    setStatus(`Find within a distance: there is no feature of ${nearName(nearSource)} at that spot.`);
+    setStatus(`Select by Distance: there is no feature of ${nearName(nearSource)} at that spot.`);
     $('nearInfo').textContent = nearFound ? nearFound.info : `There is no feature of that layer at that spot.  ${nearClickText()}`;
     return;
   }
   nearFound = r;
+  r.beyond = beyond;
   nearPicked = null;
   nearFrom = r.from.f;
   const within = feet.toLocaleString(undefined, { maximumFractionDigits: 2 }), n = r.count.toLocaleString();
-  r.info = `From ${nearName(nearSource)}:  ${r.fromText}\nWithin ${within} ft:  ${n} ${nearFind !== nearSource ? 'of' : r.count === 1 ? 'other of' : 'others of'} ${nearName(nearFind)}, ` +
-    `${r.touching.toLocaleString()} of them touching or overlapping it` +
-    (r.count > r.hits.length ? `\nOnly the nearest ${r.hits.length.toLocaleString()} are listed: use a shorter distance to see them all.` : '');
+  r.info = `From ${nearName(nearSource)}:  ${r.fromText}\n${beyond ? 'Beyond' : 'Within'} ${within} ft:  ${n} ${nearFind !== nearSource ? 'of' : r.count === 1 ? 'other of' : 'others of'} ${nearName(nearFind)}` +
+    (beyond ? '' : `, ${r.touching.toLocaleString()} of them touching or overlapping it`) +
+    (r.count > r.hits.length ? `\nOnly the nearest ${r.hits.length.toLocaleString()} are listed${beyond ? ' and shown in blue.' : ': use a shorter distance to see them all.'}` : '');
   $('nearInfo').textContent = r.info;
   $('nearFind').disabled = false;
   showNearRows();
   invalidate();
-  setStatus(`Find within a distance: ${n} of ${nearName(nearFind)} found within ${within} ft.`);
+  setStatus(`Select by Distance: ${n} of ${nearName(nearFind)} found ${beyond ? 'beyond' : 'within'} ${within} ft.`);
 }
 
 /** The hits in the order shown. */
@@ -6038,7 +6081,7 @@ function showNearRows() {
   $('nearCopy').disabled = $('nearSave').disabled = !hits.length;
 }
 
-/** Fill a table of features found (also Select by attribute): the headings sort it (asFound: the order after the third click), a click on a row picks it. */
+/** Fill a table of features found (also Select by Attribute): the headings sort it (asFound: the order after the third click), a click on a row picks it. */
 function fillHitTable(id, headings, hits, sorted, asFound, onSort, picked, onPick) {
   const table = $(id), head = table.tHead.rows[0], body = table.tBodies[0];
   head.replaceChildren(...headings.map((name, c) => {
@@ -6104,14 +6147,15 @@ function copyHits(headings, hits, found) {
 async function saveNearCsv() {
   const hits = nearShown();
   if (!hits.length) return;
+  const name = nearFound.beyond ? 'DrawMap_Beyond_Distance.csv' : 'DrawMap_Within_Distance.csv';
   let r;
   try {
     r = await request('nearCsv', { find: nearFind, hits: hits.map((h) => ({ f: h.f, feet: h.feet })) });
   } catch (err) {
-    showMessage('Find within a distance', err.message);
+    showMessage('Select by Distance', err.message);
     return;
   }
-  downloadCsv('DrawMap_Within_Distance.csv', r.text);
+  downloadCsv(name, r.text);
 }
 
 function downloadCsv(name, text) {
@@ -6191,13 +6235,14 @@ $('nearFromLayer').onchange = () => {
   clearNear();
   $('nearInfo').textContent = nearClickText();
 };
+$('nearWithin').onchange = $('nearBeyond').onchange = () => { clearNear(); findNearAgain(); };
 $('nearFeet').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('nearFind').click(); } });
 $('nearCopy').onclick = copyNear;
 $('nearSave').onclick = saveNearCsv;
 $('nearCancel').onclick = closeToolWin;
 $('nearClose').onclick = closeToolWin;
 
-// ---- Find > Select by attribute (as DrawMapPC's MainForm.Select.vb) ----
+// ---- Find > Select by Attribute (as DrawMapPC's MainForm.Select.vb) ----
 // Choose a layer and up to three rules (a field, a comparison and a value); what matches is listed and shown in blue, the
 // feature of the row clicked in gold.  Any layer can be searched, also when it is turned off.  The worker finds, sorts and
 // keeps what matches, and draws it into the map image (worker.js, select), so that also a hundred thousand stay quick.
@@ -6321,7 +6366,7 @@ function setSelectMode(on) {
   if (selectFor !== cfg) {              // The first time, or another folder was opened.
     selectFor = cfg;
     const all = cfg.layers.map((_, k) => k);
-    selectLayer = all.find((k) => isPolygonLayer(k) && cfg.layers[k].whatsHere.length) ?? all.find(isPolygonLayer) ?? 0;      // The parcels, as Within a distance.
+    selectLayer = all.find((k) => isPolygonLayer(k) && cfg.layers[k].whatsHere.length) ?? all.find(isPolygonLayer) ?? 0;      // The parcels, as Select by Distance.
     selectSort = { column: -1, down: false };
     $('selLayer').replaceChildren(...all.map((k) => new Option(nearName(k), k)));
     $('selLayer').value = selectLayer;
@@ -6376,7 +6421,7 @@ async function findSelect() {
     (r.count > rows.length ? `\nThe table lists the first ${rows.length.toLocaleString()} in its order; the map and Save CSV have all of them.` : '');
   showSelectRows();
   invalidate();
-  setStatus(`Select by attribute: ${n} of ${nearName(layer)} match.`);
+  setStatus(`Select by Attribute: ${n} of ${nearName(layer)} match.`);
 }
 
 function showSelectRows() {
@@ -6420,7 +6465,7 @@ async function saveSelectCsv() {
   try {
     downloadCsv('DrawMap_Selection.csv', (await request('selectCsv', { sort: selectSort })).text);
   } catch (err) {
-    showMessage('Select by attribute', err.message);
+    showMessage('Select by Attribute', err.message);
   }
 }
 
@@ -6492,7 +6537,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=139');
+    const m = await import('./testhooks.js?v=140');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

@@ -265,6 +265,15 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 .subWrap.open > button.subHead { background: #e3eefa; }
 .subMenu.toLeft { left: auto; right: 100%; }   /* No room on the right: open to the left (app.js). */
 
+/* Settings: an entry that shows or hides something has a check box, also while it is not checked. */
+#toolbar #toolsMenu button.menuItem.boxItem[aria-pressed] { background: none; }
+#toolbar #toolsMenu button.menuItem.boxItem[aria-pressed]:hover { background: #e3eefa; }
+#toolbar #toolsMenu button.menuItem.boxItem[aria-pressed]::before {
+  content: ""; position: absolute; left: 7px; top: 50%; width: 13px; height: 13px; margin-top: -7px; box-sizing: border-box;
+  border: 1px solid #555; background: #fff; font-size: 12px; line-height: 11px; text-align: center;
+}
+#toolbar #toolsMenu button.menuItem.boxItem[aria-pressed="true"]::before { content: "\2713"; }
+
 /* The window of a Show, Route or Google tool. */
 #showPanel { width: 460px; }
 #showHint { padding: 6px 10px; border-bottom: 1px solid #ccc; white-space: pre-line; }
@@ -297,19 +306,20 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #yearNote { min-height: 2.6em; margin-top: 6px; font-size: 0.85em; }
 #yearPanel .mkButtons #yearBack, #yearPanel .mkButtons #yearNext { min-width: 36px; }
 #yearPanel .mkButtons #yearCancel { margin-left: auto; }
-/* Find > Within a distance. */
+/* Find > Select by Distance. */
 #nearPanel { width: 560px; }
 #nearHint { padding: 6px 10px; border-bottom: 1px solid #ccc; }
 #nearLine { padding: 6px 10px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 #nearLine select { font: inherit; min-width: 0; max-width: 280px; }
-#nearLine input { font: inherit; width: 70px; }
+#nearLine #nearFeet { font: inherit; width: 70px; }
+#nearLine span label { margin-right: 14px; white-space: nowrap; }
 #nearLine button { font: inherit; padding: 1px 12px; }
 #nearInfo { padding: 6px 10px; white-space: pre-line; }
 .hitWrap { max-height: 260px; overflow: auto; margin: 0 10px 8px; user-select: text; }
 .hitTable tbody tr { cursor: pointer; }
 .hitTable tbody tr:hover { background: #e3eefa; }
 .hitTable tbody tr.sel { background: #cce4f7; }
-/* Find > Select by attribute. */
+/* Find > Select by Attribute. */
 #selectPanel { width: 600px; }
 #selHint { padding: 6px 10px; border-bottom: 1px solid #ccc; }
 #selRules { padding: 6px 10px 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; }

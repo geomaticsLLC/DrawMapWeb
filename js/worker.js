@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=139';
-import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=139';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=139';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=140';
+import { numberOf, normalizeValue, applyFormat, sortRecordRows } from './config.js?v=140';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm, geodeticDistance } from './geo.js?v=140';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -29,6 +29,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'readLayer') await readForMain(m);
     else if (m.type === 'whatsHere') await whatsHere(m);
     else if (m.type === 'near') await near(m);
+    else if (m.type === 'nearCount') self.postMessage({ type: 'nearCountResult', id: m.id, count: nearCount(layers[m.layerIndex]) });      // Test mode.
     else if (m.type === 'nearCsv') await nearCsv(m);
     else if (m.type === 'selectFields') await selectFields(m);
     else if (m.type === 'selectValues') await selectValues(m);
@@ -258,7 +259,7 @@ async function withHelpers(m, box, whole, ks, job, count = HELPERS) {
   const run = async () => {
     let helper = null;
     const read = (k) => (progress) => new Promise((resolve, reject) => {
-      if (!helper) { helper = new Worker(new URL('./worker.js?v=139', import.meta.url), { type: 'module' }); helpers.add(helper); }
+      if (!helper) { helper = new Worker(new URL('./worker.js?v=140', import.meta.url), { type: 'module' }); helpers.add(helper); }
       helper.onmessage = (e) => {
         try {
           if (e.data.type === 'part') progress(e.data.percent);
@@ -2507,9 +2508,10 @@ async function whatsText(k, f, q, isLine) {
 }
 
 // ======================================================================================
-// near (Tools > Find > Within a distance, as DrawMapPC's MainForm.Near.vb): the features of layer m.find with any
+// near (Tools > Find > Select by Distance, as DrawMapPC's MainForm.Near.vb): the features of layer m.find with any
 // part within m.feet of one feature of layer m.source: the one at (m.lat, m.lon) (inside a polygon; for a point or a
-// line within m.pickFeet), or feature m.from.  Any layer can be either one, points, lines or polygons.  m.layers has
+// line within m.pickFeet), or feature m.from;
+// with m.beyond the others: those with no part within it.  Any layer can be either one, points, lines or polygons.  m.layers has
 // {label, fields, tips, displayName} per layer.  Replies {from: {f, box, parts}, fromText, headings, count, touching,
 // hits: [{f, feet, row, box, parts}]}, the nearest first (at most NEAR_MOST); {none: true} if nothing is at the spot.
 const NEAR_SLACK_FT = 0.01;             // Features that touch can be a hair apart in the file.
@@ -2521,8 +2523,10 @@ async function near(m) {
   let from = m.from ?? -1;
   if (from < 0) from = S.isPolygon ? polygonsAt(S, m.lat, m.lon)[0] ?? -1 : nearestFeature(S, m.lat, m.lon, m.pickFeet);
   if (from < 0) return self.postMessage({ type: 'nearResult', id: m.id, none: true });
-  let hits = nearFeatures(L, S, from, m.feet);
-  const count = hits.length, touching = hits.filter((h) => h.feet <= NEAR_SLACK_FT).length;
+  let hits, count;
+  if (m.beyond) ({ hits, count } = beyondFeatures(L, S, from, m.feet, NEAR_MOST));
+  else { hits = nearFeatures(L, S, from, m.feet); count = hits.length; }
+  const touching = hits.filter((h) => h.feet <= NEAR_SLACK_FT).length;
   hits = hits.slice(0, NEAR_MOST);
   const one = [{ f: from }];
   const [headings, words] = await Promise.all([nearRows(L, m.layers[m.find], hits), nearRows(S, m.layers[m.source], one)]);
@@ -2705,6 +2709,121 @@ function nearFeatures(L, S, from, feet) {
   return hits.sort((x, y) => Math.floor(x.feet + 0.5) - Math.floor(y.feet + 0.5) || nearRecord(L, x.f) - nearRecord(L, y.f));
 }
 
+// ---- Beyond (as DrawMapPC's MainForm.Beyond.vb) ----
+// These can be far away, where the flat map around the clicked feature that Within uses (one mile at most) is no longer
+// exact.  So each is measured on a flat map at the latitude halfway to it, which gives the two closest spots, once more at
+// the latitude halfway between those spots if that is another one (tall features: rivers, towns), and the distance shown is
+// the geodetic one between the spots.
+const BLOCK_SIDES = 32;                 // Boxes around this many sides at a time: far ones are skipped.
+const BAND_DEGREES = 0.05;              // The halfway latitude is rounded to this, so the clicked feature is laid out only once for each.
+
+/** The features of L with no part within feet of feature from of S (not itself): {hits: [{f, feet}], count}: the nearest most of them, in the order of nearFeatures, and how many there are in all. */
+function beyondFeatures(L, S, from, feet, most) {
+  const within = new Set(nearFeatures(L, S, from, feet).map((h) => h.f));
+  const [x0, y0, x1, y1] = nearBox(S, from), lat0 = (y0 + y1) / 2, lon0 = (x0 + x1) / 2;
+  const B = L.isLine ? L.featBox : L.xy, w = L.isLine ? 4 : 2, list = [], least = new Float64Array(nearCount(L));
+  for (let f = 0; f < nearCount(L); f++) {
+    if ((f === from && L === S) || within.has(f) || !hasShape(L, f)) continue;
+    const b = w * f, bx0 = B[b], by0 = B[b + 1], bx1 = B[b + w - 2], by1 = B[b + w - 1];
+    // A distance it cannot be nearer than: a degree of longitude is shortest at the latitude farthest from the equator.
+    const [ftX, ftY] = feetPerDegree(Math.min(89, Math.max(Math.abs(by0), Math.abs(by1), Math.abs(y0), Math.abs(y1))));
+    least[f] = Math.hypot(Math.max(0, bx0 - x1, x0 - bx1) * ftX, Math.max(0, by0 - y1, y0 - by1) * ftY) * 0.98;
+    list.push(f);
+  }
+  list.sort((p, q) => least[p] - least[q]);
+  const bands = new Map(), inOrder = (x, y) => Math.floor(x.feet + 0.5) - Math.floor(y.feet + 0.5) || nearRecord(L, x.f) - nearRecord(L, y.f);
+  const sourceAt = (band, ftX, ftY) => {
+    if (!bands.has(band)) bands.set(band, sideBlocks(sidesInFeet(S, from, lat0, lon0, ftX, ftY)));
+    return bands.get(band);
+  };
+  let hits = [], farthest = Infinity;
+  for (let at = 0; at < list.length && least[list[at]] <= farthest + 1; at += 1024) {
+    for (const f of list.slice(at, at + 1024)) {
+      if (least[f] > farthest + 1) break;
+      const b = w * f;
+      let d = Infinity, band = Math.round((lat0 + (B[b + 1] + B[b + w - 1]) / 2) / 2 / BAND_DEGREES);
+      for (let again = 0; again < 3; again++) {
+        const here = band, [ftX, ftY] = feetPerDegree(here * BAND_DEGREES);
+        const s = closestSpots(sourceAt(here, ftX, ftY), sideBlocks(sidesInFeet(L, f, lat0, lon0, ftX, ftY)));
+        d = Math.min(d, geodeticDistance(lat0 + s[1] / ftY, lon0 + s[0] / ftX, lat0 + s[3] / ftY, lon0 + s[2] / ftX) / 0.3048);
+        band = Math.round((lat0 + (s[1] + s[3]) / 2 / ftY) / BAND_DEGREES);
+        if (Math.abs(band - here) <= 1) break;
+      }
+      hits.push({ f, feet: Math.max(d, feet) });      // Never shown nearer than the distance it is beyond.
+    }
+    if (hits.length >= most) {
+      hits = hits.sort(inOrder).slice(0, most);
+      farthest = hits[hits.length - 1].feet;
+    }
+  }
+  return { hits: hits.sort(inOrder).slice(0, most), count: list.length };
+}
+
+/** Whether feature f has any side (or is a point). */
+function hasShape(L, f) {
+  if (!L.isLine) return true;
+  for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) if (L.partStart[p + 1] - L.partStart[p] > 1) return true;
+  return false;
+}
+
+/** The sides, and the box around every BLOCK_SIDES of them: x0, y0, x1, y1 of each. */
+function sideBlocks(sides) {
+  const boxes = [], step = 4 * BLOCK_SIDES;
+  for (let k = 0; k < sides.length; k += step) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let q = k; q < Math.min(sides.length, k + step); q += 2) {
+      const x = sides[q], y = sides[q + 1];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    boxes.push(x0, y0, x1, y1);
+  }
+  return { sides, boxes };
+}
+
+function boxGap2(a, p, b, q) {
+  const gx = Math.max(0, b[q] - a[p + 2], a[p] - b[q + 2]), gy = Math.max(0, b[q + 1] - a[p + 3], a[p + 1] - b[q + 3]);
+  return gx * gx + gy * gy;
+}
+
+/** The closest spots of two features (sideBlocks) that do not touch: [x, y on a, x, y on b]. */
+function closestSpots(a, b) {
+  const sa = a.sides, sb = b.sides, spots = [0, 0, 0, 0];
+  let best = Infinity, firstA = 0, firstB = 0, gap = Infinity;
+  const spot = (s, i, x, y) => {        // The square of the distance from (x, y) to side i of s; the spot in px, py.
+    const dx = s[i + 2] - s[i], dy = s[i + 3] - s[i + 1], len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - s[i]) * dx + (y - s[i + 1]) * dy) / len2)) : 0;
+    px = s[i] + t * dx; py = s[i + 1] + t * dy;
+    return (px - x) * (px - x) + (py - y) * (py - y);
+  };
+  let px = 0, py = 0;
+  const compare = (blockA, blockB) => {
+    for (let p = blockA * BLOCK_SIDES; p < Math.min(sa.length, (blockA + 4) * BLOCK_SIDES); p += 4) {
+      for (let q = blockB * BLOCK_SIDES; q < Math.min(sb.length, (blockB + 4) * BLOCK_SIDES); q += 4) {
+        for (let e = 0; e <= 2; e += 2) {      // Sides that do not cross are closest at an end of one of them.
+          let d = spot(sb, q, sa[p + e], sa[p + e + 1]);
+          if (d < best) { best = d; spots[0] = sa[p + e]; spots[1] = sa[p + e + 1]; spots[2] = px; spots[3] = py; }
+          d = spot(sa, p, sb[q + e], sb[q + e + 1]);
+          if (d < best) { best = d; spots[0] = px; spots[1] = py; spots[2] = sb[q + e]; spots[3] = sb[q + e + 1]; }
+        }
+      }
+    }
+  };
+  for (let p = 0; p < a.boxes.length; p += 4) {      // The pair of boxes closest together first: most others are then skipped.
+    for (let q = 0; q < b.boxes.length; q += 4) {
+      const d = boxGap2(a.boxes, p, b.boxes, q);
+      if (d < gap) { gap = d; firstA = p; firstB = q; }
+    }
+  }
+  compare(firstA, firstB);
+  for (let p = 0; p < a.boxes.length; p += 4) {
+    for (let q = 0; q < b.boxes.length; q += 4) if ((p !== firstA || q !== firstB) && boxGap2(a.boxes, p, b.boxes, q) < best) compare(p, q);
+  }
+  return spots;
+}
+
 /** The shortest distance between two features given by their sides; 0 if they touch or overlap, or one is inside the other (a polygon: filled); Infinity if it is more than reach. */
 function featureGap(a, aFilled, b, bFilled, reach) {
   if (!a.length || !b.length) return Infinity;
@@ -2768,7 +2887,7 @@ function insideSides(s, x, y) {
 }
 
 // ======================================================================================
-// select (Tools > Find > Select by attribute, as DrawMapPC's MainForm.Select.vb): the features of layer
+// select (Tools > Find > Select by Attribute, as DrawMapPC's MainForm.Select.vb): the features of layer
 // m.layerIndex whose .DBF values match m.rules [{column, op, value, value2}] (all of them, or any with m.any), and with
 // m.onlyShown only those with some part inside m.ring, the area shown.  Column -1 is the calculated acres.  "is" and "is not"
 // compare numbers in number fields, else text; capitals never count.  The others compare numbers when the value typed is

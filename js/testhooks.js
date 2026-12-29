@@ -3,9 +3,9 @@
 // data folder and offers window.drawmapTest for automated checks; every check reports counts
 // and timings only, never the contents of the files.
 
-import { HttpFolder, folderFromFileList } from './sources.js?v=139';
-import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=139';
-import { utmToLatLon, latLonToUtm, geodeticDistance, coordinateLines } from './geo.js?v=139';
+import { HttpFolder, folderFromFileList, sampleFolder } from './sources.js?v=140';
+import { pageInches, pageMapArea, pagePdf } from './savemap.js?v=140';
+import { utmToLatLon, latLonToUtm, geodeticDistance, coordinateLines } from './geo.js?v=140';
 
 export function install(app) {
   const t = {
@@ -19,7 +19,23 @@ export function install(app) {
       const expected = Math.log2(156543.03392 * Math.cos(s.centerLat * Math.PI / 180) / mpp);
       return { linkZoom: Number(s.googleUrl.replace(/.*,([\d.]+)z$/, '$1')), exactZoom: Math.round(expected * 100) / 100, metersPerCssPixel: Math.round(mpp * 100) / 100 };
     },
-    /** Select by attribute: the Cross= lines of DrawMapPC's /selecttest (counts only), and the milliseconds each layer took. */
+    /** Select by Distance, Beyond: the same searches as DrawMapPC's /beyondtest and its Cross= lines (hashes of the rows, never the rows), and the milliseconds of each. */
+    async beyondCross(first = 0, last = 99) {
+      const { cfg } = app.getState(), n = cfg.layers.length, lines = [], ms = [];
+      const words = cfg.layers.map((lc) => ({ fields: lc.whatsHere, tips: lc.mapTipFields, label: lc.whatsHereLabel || lc.shapePath.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').replace(/_/g, ' ') }));
+      const hash8 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 4).map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      for (let source = first; source <= Math.min(last, n - 1); source++) {
+        for (let target = 0; target < 3; target++) {
+          const find = (source + target) % n, feet = [1000, 100, 500][target], t0 = performance.now();
+          const of = (await app.request('nearCount', { layerIndex: source })).count, from = (target * 7919 + 101) % of;
+          const r = await app.request('near', { from, find, source, feet, beyond: true, layers: words });
+          ms.push(Math.round(performance.now() - t0));
+          lines.push([source, find, from, feet, r.count, r.hits.length, await hash8(r.hits.map((h) => h.row.join('\t')).join('\n')), await hash8(r.hits.map((h) => h.row[0]).join('\n'))].join('|'));
+        }
+      }
+      return { lines, ms };
+    },
+    /** Select by Attribute: the Cross= lines of DrawMapPC's /selecttest (counts only), and the milliseconds each layer took. */
     async selectCross(fields = 5) {
       const lines = [], ms = [];
       for (let k = 0; k < app.getState().cfg.layers.length; k++) {
@@ -317,7 +333,8 @@ export function install(app) {
   const params = new URLSearchParams(location.search);
   const sub = params.get('testdata');
   const base = '/testdata/' + (sub ? sub.replace(/^\/+|\/+$/g, '') + '/' : '');
-  app.openFolder(new HttpFolder(base, sub || 'testdata')).then(
+  // ?testdata=site:maine tests with the page's own sample data, data/maine/.
+  app.openFolder(sub && sub.startsWith('site:') ? sampleFolder(sub.slice(5)) : new HttpFolder(base, sub || 'testdata')).then(
     () => { t.status = 'done'; },
     (err) => { t.status = 'error'; t.error = String(err && err.message || err); });
 }

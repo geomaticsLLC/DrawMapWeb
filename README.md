@@ -23,14 +23,15 @@ the same tools as the Windows DrawMap:
   latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
   town, zones, building, flood zone, conserved land and water the spot is in. Layers that are turned off are searched
   too; point layers are not. Each click makes a new list; Cancel, Esc or another tool ends it (settings: see below)
-- Within a distance (**Tools ▾ → Find ▸ → Within a distance**): choose the layer to find on and the layer to click a feature
+- Select by Distance (**Tools ▾ → Find ▸ → Select by Distance**): choose the layer to find on and the layer to click a feature
   of, type a distance in feet (500 at first, up to 5,280) and click a feature; for example all crashes within 1,000 ft of an
   intersection. Any layer can be either one, points, lines or polygons, also when it is turned off. What has any part
   within that distance of the feature's edge is listed and shown in blue (the clicked feature is orange); touching or
-  overlapping is 0 ft. Click a row to show that feature in gold, or a heading to sort. Copy puts the list on the clipboard;
+  overlapping is 0 ft. **Beyond**, instead of **Within**, lists the other features: those with no part within the distance.
+  Click a row to show that feature in gold, or a heading to sort. Copy puts the list on the clipboard;
   Save CSV downloads it with every field of the .dbf file. The columns are the layer's `LAYERn_WHATS_HERE` fields, else its
-  `LAYERn_MAPTIP` fields, else a name field. At most the nearest 10,000 are listed
-- Select by attribute (**Tools ▾ → Find ▸ → Select by attribute**): finds features by what is in their records, for example
+  `LAYERn_MAPTIP` fields, else a name field. At most the nearest 10,000 are listed and shown in blue; the count is of all of them
+- Select by Attribute (**Tools ▾ → Find ▸ → Select by Attribute**): finds features by what is in their records, for example
   parcels over 5 acres or crashes since 2023. Choose a layer (any one, also when it is turned off) and up to three rules: a
   field, a comparison (is, is not, contains, starts with, more than, at least, less than, at most, between, is blank, is not
   blank) and a value, typed or picked from the values in the file; then whether all the rules must match or any one is enough.
@@ -164,11 +165,14 @@ The toolbar has Full, Window, Drag, + and − (zoom), the pan buttons, Prev, Nex
 4. Bookmarks…, Markups…
 5. Save or Print Map…, Share this view…
 
-**Settings… ▸** (Windows and web) has Locator map, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`) and Legend ▸.
+**Settings… ▸** (Windows and web) has Locator map, Legend ▸, Scale Bar, Map Scale, North Arrow and MapTips ▸
+(only when a layer has `LAYERn_MAPTIP`). All but MapTips have a check box that shows the item on the map or hides it, kept for the
+next time. For Legend the check box does this, and a click on the name opens the list of its layers; the L key shows a hidden
+legend again. The list stays open until the mouse moves off it. Save or Print Map has its own choices.
 
 **Measure ▸** holds Distance and Area by polygon.
 
-**Find ▸** has Within a distance and Select by attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
+**Find ▸** has Select by Distance and Select by Attribute first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
 **Show ▸** has three groups, separated by lines: What's Here, Coordinates…, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box, with Crashes by year when a layer
@@ -613,8 +617,8 @@ LAYER4_YEAR_LABEL=Crashes
 - **Hours** (with `HOUR_FIELD`): 3 PM to 6 PM shows 3:00 to 5:59 PM; **All day** goes back to all of them. A range can run past
   midnight: the hours after midnight count with the day before, so Fri with 9 PM to 2 AM is Friday night.
 - The legend gives the year, days and hours shown at the layer's name.
-- ID, MapTips, Counts within a box and the page of Save or Print Map leave out what is not shown. Within a distance and Select by
-  attribute still search everything. **Cancel** or Esc shows everything again.
+- ID, MapTips, Counts within a box and the page of Save or Print Map leave out what is not shown. Select by Distance and Select by
+  Attribute still search everything. **Cancel** or Esc shows everything again.
 - While the panel is open the symbols on the map are as large as in the legend (`LEGEND_SIZE_MM`, below).
 - The Windows version writes the years, days and hours to a small file, `<shape name>.years`, beside the Shape file the first time Crashes by year
   is opened there. Copy it to the web data folder with the Shape files; without it the whole .DBF file is downloaded instead.

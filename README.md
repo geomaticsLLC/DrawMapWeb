@@ -167,7 +167,8 @@ The toolbar has Full, Window, Drag, + and − (zoom), the pan buttons, Prev, Nex
 **Settings… ▸** (Windows and web) has Locator map, Legend ▸, Scale Bar, Map Scale, North Arrow and MapTips ▸
 (only when a layer has `LAYERn_MAPTIP`). All but MapTips have a check box that shows the item on the map or hides it, kept for the
 next time. For Legend the check box does this, and a click on the name opens the list of its layers; the L key shows a hidden
-legend again. The list stays open until the mouse moves off it. Save or Print Map has its own choices.
+legend again. The list stays open until the mouse moves off it. Hiding the north arrow also hides the
+Rotate button and its degrees box; a turned map stays turned. Save or Print Map has its own choices.
 
 **Measure ▸** holds Distance and Area by polygon.
 

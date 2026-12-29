@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=141';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=141';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=141';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=141';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=141';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange, sortRecordRows } from './config.js?v=142';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=142';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing, coordinateLines } from './geo.js?v=142';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=142';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=142';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261229:07.1';
+const PUBLISHED = '20261229:12';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -58,7 +58,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=141', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=142', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1837,7 +1837,7 @@ function drawNorthArrow(R) {
   if (!composing) {
     northArrowBox = { left: bx, top: by, right: bx + bw, bottom: by + bh };
     placeRotateBox();
-    if (!mapItems.northArrow) return;      // Settings > North Arrow: only Rotate, in its usual place.
+    if (!mapItems.northArrow) return;      // Settings > North Arrow: hidden, and Rotate with it.
   }
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
   ctx.fillRect(bx, by, bw, bh);
@@ -2555,7 +2555,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=141', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=142', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3294,7 +3294,8 @@ ui.overviewFold.ondblclick = (e) => e.stopPropagation();
 
 // ---- Settings > Legend, Scale Bar, Map Scale, North Arrow (as DrawMapPC's MainForm.MapItems.vb) ----
 // A check box each, that shows the item on the map or hides it; kept in this browser.  For Legend the check box does this, and a
-// click on the name opens the panel that chooses the layers.  Save or Print Map has its own choices, and Rotate stays in its place.
+// click on the name opens the panel that chooses the layers.  Save or Print Map has its own choices.  Rotate is shown and hidden
+// with the north arrow.
 const MAP_ITEMS_KEY = 'drawmap.mapItems';
 const MAP_ITEM_BUTTONS = { legend: ui.legendList, scaleBar: ui.scaleBar, mapScale: ui.mapScale, northArrow: ui.northArrow };
 try {
@@ -3315,6 +3316,14 @@ function showMapItem(name, on) {
   try { localStorage.setItem(MAP_ITEMS_KEY, JSON.stringify(mapItems)); } catch { /* Not saved: it still works now. */ }
   hideMapTip();
   showScale();
+  if (name === 'northArrow') {         // Rotate goes with it: hiding ends Rotate, but a turned map stays turned.
+    if (!on) {
+      if (ui.rotateBox.contains(document.activeElement)) document.activeElement.blur();
+      endRotateDrag();
+      setRotateMode(false);
+    }
+    placeRotateBox();
+  }
   setStatus(`${b.textContent} ${on ? 'shown on the map' : 'hidden.  Tools > Settings shows it again'}.`);
   invalidate();
 }
@@ -3474,10 +3483,10 @@ function showRotation() {
   if (document.activeElement !== box) box.value = `${Math.round(rotation * 10) / 10}°`;
 }
 
-/** The Rotate button and the degrees box go just below the north arrow. */
+/** The Rotate button and the degrees box go just below the north arrow, and are hidden with it. */
 function placeRotateBox() {
   const b = northArrowBox, el = ui.rotateBox;
-  el.hidden = !data || !b;
+  el.hidden = !data || !b || !mapItems.northArrow;
   if (el.hidden) return;
   el.style.left = `${(b.left + b.right) / 2 / dpr - el.offsetWidth / 2}px`;
   el.style.top = `${b.bottom / dpr + 6}px`;
@@ -6537,7 +6546,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=141');
+    const m = await import('./testhooks.js?v=142');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

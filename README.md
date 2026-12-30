@@ -1,5 +1,18 @@
 # DrawMapWeb
 
+## Web addresses
+
+| App | Address | Code |
+|---|---|---|
+| **DrawMapWeb** (this one): Maine map, for a computer | https://geomaticsllc.github.io/DrawMapWeb/?data=maine | https://github.com/geomaticsLLC/DrawMapWeb |
+| **DrawMapPhone**: Maine map, for a phone or tablet | https://geomaticsllc.github.io/DrawMapPhone/?data=maine | https://github.com/geomaticsLLC/DrawMapPhone |
+| **DrawMapWeb_Names**: US first names, for a computer | https://geomaticsllc.github.io/DrawMapWeb_Names/?data=us | https://github.com/geomaticsLLC/DrawMapWeb_Names |
+| **DrawMapPhone_Names**: US first names, for a phone or tablet | https://geomaticsllc.github.io/DrawMapPhone_Names/?data=us | https://github.com/geomaticsLLC/DrawMapPhone_Names |
+
+Keep the `?data=` part: it chooses the map. DrawMapPC and DrawMapPC_Names are Windows programs and have no web address.
+
+## About DrawMapWeb
+
 DrawMap in a web browser. It draws the ESRI Shape file layers named in
 `DrawMap_LinesAndPoints.cfg`: points, lines and polygon outlines, in Lat/Lon, UTM, Web
 Mercator (a `.prj` naming `WGS_1984_Web_Mercator_Auxiliary_Sphere`) or State Plane
